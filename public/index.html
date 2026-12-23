@@ -123,6 +123,7 @@ body{
   <button type="button" data-section="Library" onclick="showSection('Library')">Library</button>
   <button type="button" data-section="Create a Space" onclick="showSection('Create a Space')">Create a Space</button>
   <button type="button" data-section="Add to Chrome" onclick="showSection('Add to Chrome')">Add to Chrome</button>
+  <button type="button" onclick="signUp()">Sign Up / Login</button>
   <button type="button" data-section="Packages" onclick="showSection('Packages')">Packages</button>
   <button type="button" data-section="Settings" onclick="showSection('Settings')">Settings</button>
  </nav>
@@ -243,6 +244,12 @@ const SECTIONS = {
   'Settings': 'Settings\n\nVoice, language and account settings. Use the Mic and Voice Call buttons below the chat.'
 };
 let savedChatHtml = null;
+function signUp() {
+  const name = prompt('Your name'); if(!name) return;
+  const email = prompt('Your email'); if(!email) return;
+  localStorage.setItem('hugoUser', JSON.stringify({name, email}));
+  addMessage('Welcome ' + name + '! You are signed up with ' + email + '. Free Basic: 500 tokens.', 'bot');
+}
 function showSection(name) {
   document.querySelectorAll('#mainNav button').forEach(b => b.classList.toggle('active', b.dataset.section === name));
   const chat = document.getElementById('chat');
