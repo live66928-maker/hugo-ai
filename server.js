@@ -105,6 +105,45 @@ function categoryLabel(category) {
   return map[category] || cleanText(category, '3D Cartoon');
 }
 
+
+// ---- Dialogue languages for video packs ----
+const DIALOGUE_LANGUAGES = {
+  en: { label: 'English', lines: ['Whoa! Did you see that?', 'Do not worry, I have an idea!', 'We can do this together!', 'Almost there... keep going!', 'We did it! Great teamwork!', 'That was the best adventure ever!'] },
+  hi: { label: 'Hindi', lines: ['वाह! क्या तुमने वह देखा?', 'चिंता मत करो, मेरे पास एक आइडिया है!', 'हम यह साथ मिलकर कर सकते हैं!', 'बस थोड़ा और... चलते रहो!', 'हमने कर दिखाया! शानदार टीमवर्क!', 'यह अब तक का सबसे अच्छा एडवेंचर था!'] },
+  ur: { label: 'Urdu', lines: ['واہ! کیا تم نے وہ دیکھا؟', 'فکر نہ کرو، میرے پاس ایک آئیڈیا ہے!', 'ہم یہ مل کر کر سکتے ہیں!', 'بس تھوڑا سا اور... چلتے رہو!', 'ہم نے کر دکھایا! شاندار ٹیم ورک!', 'یہ اب تک کا سب سے بہترین ایڈونچر تھا!'] },
+  fr: { label: 'French', lines: ['Waouh ! Tu as vu ça ?', "Ne t'inquiète pas, j'ai une idée !", 'On peut le faire ensemble !', 'On y est presque... continue !', "On a réussi ! Super travail d'équipe !", "C'était la plus belle aventure de toutes !"] },
+  es: { label: 'Spanish', lines: ['¡Guau! ¿Viste eso?', 'No te preocupes, ¡tengo una idea!', '¡Podemos hacerlo juntos!', 'Ya casi... ¡sigue adelante!', '¡Lo logramos! ¡Gran trabajo en equipo!', '¡Fue la mejor aventura de todas!'] },
+  ar: { label: 'Arabic', lines: ['واو! هل رأيت ذلك؟', 'لا تقلق، لدي فكرة!', 'يمكننا فعل هذا معًا!', 'اقتربنا... واصل التقدم!', 'لقد نجحنا! عمل جماعي رائع!', 'كانت هذه أفضل مغامرة على الإطلاق!'] },
+  'roman-urdu': { label: 'Roman Urdu', lines: ['Wah! Kya tum ne woh dekha?', 'Fikar na karo, mere paas ek idea hai!', 'Hum ye mil kar kar sakte hain!', 'Bas thoda sa aur... chalte raho!', 'Hum ne kar dikhaya! Shandaar teamwork!', 'Ye ab tak ka sab se best adventure tha!'] }
+};
+function normalizeDialogueLanguage(value) {
+  const v = String(value == null ? '' : value).trim().toLowerCase().replace(/[_\s]+/g, '-');
+  if (!v || v === 'auto') return null;
+  const aliases = { english:'en', en:'en', hindi:'hi', hi:'hi', urdu:'ur', ur:'ur', french:'fr', francais:'fr', 'français':'fr', fr:'fr', spanish:'es', espanol:'es', 'español':'es', es:'es', arabic:'ar', ar:'ar', 'roman-urdu':'roman-urdu', romanurdu:'roman-urdu', off:'off', none:'off', 'dialogue-off':'off' };
+  return aliases[v] || null;
+}
+function detectDialogueLanguage(text) {
+  const t = String(text || '').toLowerCase();
+  const langs = [
+    ['roman-urdu', 'roman urdu|roman-urdu'],
+    ['hi', 'hindi|हिंदी|हिन्दी'],
+    ['ur', 'urdu|اردو'],
+    ['fr', 'french|français|francais|फ़्रेंच|فرانسیسی'],
+    ['es', 'spanish|español|espanol|स्पेनिश|ہسپانوی'],
+    ['ar', 'arabic|अरबी|عربی'],
+    ['en', 'english|अंग्रेज़ी|انگریزی']
+  ];
+  for (const [code, words] of langs) {
+    const w = '(?:' + words + ')';
+    if (new RegExp('dialog\\w*[^.!?]{0,24}?' + w).test(t) ||
+        new RegExp(w + '[^.!?]{0,24}?(dialog|mein|men|language|zubaan|zuban|bhasha|भाषा|زبان)').test(t) ||
+        new RegExp('\\b(in|mein|men)\\s+' + w + '\\b').test(t)) return code;
+  }
+  if (/(dialogue|dialog)\s*(off|band|nahi|नहीं|بند)/.test(t)) return 'off';
+  return null;
+}
+// ---- end dialogue languages ----
+
 function buildPack(options = {}) {
   const idea = cleanText(options.idea || options.prompt || options.message, 'Hugo and the Flying Umbrella Rescue');
   const durationSeconds = parseDurationSeconds(options.durationSeconds || options.duration, 30);
@@ -120,14 +159,10 @@ function buildPack(options = {}) {
     'the characters solve the problem together with kindness and courage',
     'a warm celebration ending with a clear happy payoff'
   ];
-  const dialogues = [
-    'Whoa! Did you see that?',
-    'Do not worry, I have an idea!',
-    'We can do this together!',
-    'Almost there... keep going!',
-    'We did it! Great teamwork!',
-    'That was the best adventure ever!'
-  ];
+  const dialogueLanguage = detectDialogueLanguage(idea) || normalizeDialogueLanguage(options.dialogueLanguage) || 'en'; // chat ask wins over selector
+  const dialogueInfo = DIALOGUE_LANGUAGES[dialogueLanguage] || null;
+  const dialogueLabel = dialogueInfo ? dialogueInfo.label : 'Off';
+  const dialogues = dialogueInfo ? dialogueInfo.lines : [null];
   const scenes = Array.from({ length: sceneCount }, (_, i) => {
     const start = i * 10;
     const end = Math.min(durationSeconds, start + 10);
@@ -138,9 +173,9 @@ function buildPack(options = {}) {
       time: `${formatTime(start)}-${formatTime(end)}`,
       durationSeconds: end - start,
       imagePrompt: `${style} scene, ${size}, full colour, deep focus, characters large and fully visible: ${idea}. Scene ${i + 1}: the story ${beat}. Bright cheerful lighting, clean composition, no text, no watermark.`,
-      videoPrompt: `${style} animated video, ${size}, Scene ${i + 1} (${formatTime(start)}-${formatTime(end)}): ${idea}. The action ${beat}. Smooth camera push-in, expressive faces, clear lip-sync on the dialogue, consistent characters and background, no on-screen text.`,
+      videoPrompt: `${style} animated video, ${size}, Scene ${i + 1} (${formatTime(start)}-${formatTime(end)}): ${idea}. The action ${beat}. Smooth camera push-in, expressive faces, ${dialogue ? `clear lip-sync on the ${dialogueLabel} dialogue \u201C${dialogue}\u201D` : 'no dialogue'}, consistent characters and background, no on-screen text.`,
       dialogue,
-      voiceDirection: 'Cheerful, clear voice; speaker faces camera or three-quarter view; mouth moves word by word with the line.',
+      voiceDirection: dialogue ? `Cheerful, clear ${dialogueLabel} voice; dialogue spoken in ${dialogueLabel}; speaker faces camera or three-quarter view; mouth moves word by word with the line.` : 'No dialogue in this scene; natural ambience and background music only.',
       music: i === 0
         ? 'Bright playful orchestral music starts strong and clear, then dips under dialogue.'
         : 'Continuous cheerful background music, strong and clear, dipping under dialogue.',
@@ -154,6 +189,8 @@ function buildPack(options = {}) {
     style,
     size,
     durationSeconds,
+    dialogueLanguage,
+    dialogueLanguageLabel: dialogueLabel,
     sceneCount,
     parts: Math.ceil(sceneCount / 6),
     scenes
@@ -454,8 +491,8 @@ async function chatResponse(body = {}) {
   const message = cleanText(body.message || body.prompt);
   const mode = cleanText(body.mode, 'chat').toLowerCase();
   if (mode === 'video' || mode === 'animation') {
-    const pack = buildPack({ idea: message, durationSeconds: body.durationSeconds || body.duration || parseDurationSeconds(message, 30), category: body.category, style: body.style, size: body.size });
-    return { type: 'pack', reply: `Your ${pack.durationSeconds}-second ${pack.category} pack is ready with ${pack.sceneCount} scene${pack.sceneCount === 1 ? '' : 's'}.`, pack };
+    const pack = buildPack({ idea: message, durationSeconds: body.durationSeconds || body.duration || parseDurationSeconds(message, 30), category: body.category, style: body.style, size: body.size, dialogueLanguage: body.dialogueLanguage });
+    return { type: 'pack', reply: `Your ${pack.durationSeconds}-second ${pack.category} pack is ready with ${pack.sceneCount} scene${pack.sceneCount === 1 ? '' : 's'}${pack.dialogueLanguageLabel && pack.dialogueLanguageLabel !== 'Off' ? ' with ' + pack.dialogueLanguageLabel + ' dialogue' : ''}.`, pack };
   }
   if (mode === 'image') {
     const r = brainReply('make image ' + message);
@@ -471,8 +508,8 @@ async function chatResponse(body = {}) {
     return { type: 'image-prompt', reply: r.reply, imagePrompt: `Full-colour ${cleanText(body.style, '3D Cartoon')} image, ${cleanText(body.size, '16:9')}, deep focus, main subject large and fully visible: ${r.topic}. Bright cheerful lighting, clean composition, no text, no watermark.` };
   }
   if (r.kind === 'video') {
-    const pack = buildPack({ idea: message, durationSeconds: body.durationSeconds || body.duration || parseDurationSeconds(message, 30), category: body.category, style: body.style, size: body.size });
-    return { type: 'pack', reply: `Your ${pack.durationSeconds}-second ${pack.category} pack is ready with ${pack.sceneCount} scene${pack.sceneCount === 1 ? '' : 's'}.`, pack };
+    const pack = buildPack({ idea: message, durationSeconds: body.durationSeconds || body.duration || parseDurationSeconds(message, 30), category: body.category, style: body.style, size: body.size, dialogueLanguage: body.dialogueLanguage });
+    return { type: 'pack', reply: `Your ${pack.durationSeconds}-second ${pack.category} pack is ready with ${pack.sceneCount} scene${pack.sceneCount === 1 ? '' : 's'}${pack.dialogueLanguageLabel && pack.dialogueLanguageLabel !== 'Off' ? ' with ' + pack.dialogueLanguageLabel + ' dialogue' : ''}.`, pack };
   }
   // General chat: real model if a key is configured, else local brain answer.
   const modelText = await modelReply(message);
