@@ -311,7 +311,7 @@ function brainReply(rawMessage, history) {
       has(/\b(video prompt|scene prompts|second by second)\b/)) {
     return { kind: 'video' };
   }
-  if (has(/\b(image|picture|photo|tasveer|drawing|logo|thumbnail|poster)\b/) && has(/\b(make|create|generate|draw|banao|banayein|bana do|bana kar|de do|chahiye|dikhao|create karke|generate karke)\b/) ||
+  if (has(/\b(image|picture|photo|tasveer|drawing|logo|thumbnail|poster)\b/) && has(/\b(make|create|generate|draw|banao|banayein|bana do|bana kar|bana ke|bana|de do|ke de|chahiye|dikhao|create karke|generate karke)\b/) ||
       has(/\b(image prompt|tasveer banao)\b/) || has(/(تصویر|امیج|لوگو)/) && has(/(بناؤ|بنا دو|چاہیے|دے دو)/) || has(/(तस्वीर|इमेज|लोगो|थंबनेल)/) && has(/(बनाओ|बना दो|चाहिए|दे दो|बना कर)/)) {
     const topic = message.replace(/\b(make|create|generate|draw|image|picture|photo|tasveer|drawing|prompt|please|banao|banayein|ek|aik)\b/gi, ' ')
       .replace(/(تصویر|بناؤ|बनाओ|तस्वीर)/g, ' ').replace(/\s+/g, ' ').trim();
