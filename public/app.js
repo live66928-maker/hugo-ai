@@ -110,7 +110,7 @@ function packHtml(pack) {
       <p><strong>Camera:</strong> ${escapeHtml(scene.camera)}</p>
     </div>`).join('');
   return `<h3>${escapeHtml(pack.title)}</h3>
-    <p>${pack.durationSeconds} seconds · ${escapeHtml(pack.category)} · ${escapeHtml(pack.style)} · ${escapeHtml(pack.size)} · ${pack.sceneCount} scene${pack.sceneCount === 1 ? '' : 's'}</p>
+    <p>${pack.durationSeconds} seconds · ${escapeHtml(pack.category)} · ${escapeHtml(pack.style)} · ${escapeHtml(pack.size)} · ${pack.sceneCount} scene${pack.sceneCount === 1 ? '' : 's'}${pack.dialogueLanguageLabel ? ' · Dialogue: ' + escapeHtml(pack.dialogueLanguageLabel) : ''}</p>
     ${scenes}
     <button class="copy-btn" data-copy-pack>Copy Full Pack</button>`;
 }
@@ -382,19 +382,70 @@ function localReply(message) {
   if (r.kind === 'video') return localPack(message);
   return { reply: r.reply };
 }
+
+// ---- Dialogue languages for video packs ----
+const DIALOGUE_LANGUAGES = {
+  en: { label: 'English', lines: ['Whoa! Did you see that?', 'Do not worry, I have an idea!', 'We can do this together!', 'Almost there... keep going!', 'We did it! Great teamwork!', 'That was the best adventure ever!'] },
+  hi: { label: 'Hindi', lines: ['वाह! क्या तुमने वह देखा?', 'चिंता मत करो, मेरे पास एक आइडिया है!', 'हम यह साथ मिलकर कर सकते हैं!', 'बस थोड़ा और... चलते रहो!', 'हमने कर दिखाया! शानदार टीमवर्क!', 'यह अब तक का सबसे अच्छा एडवेंचर था!'] },
+  ur: { label: 'Urdu', lines: ['واہ! کیا تم نے وہ دیکھا؟', 'فکر نہ کرو، میرے پاس ایک آئیڈیا ہے!', 'ہم یہ مل کر کر سکتے ہیں!', 'بس تھوڑا سا اور... چلتے رہو!', 'ہم نے کر دکھایا! شاندار ٹیم ورک!', 'یہ اب تک کا سب سے بہترین ایڈونچر تھا!'] },
+  fr: { label: 'French', lines: ['Waouh ! Tu as vu ça ?', "Ne t'inquiète pas, j'ai une idée !", 'On peut le faire ensemble !', 'On y est presque... continue !', "On a réussi ! Super travail d'équipe !", "C'était la plus belle aventure de toutes !"] },
+  es: { label: 'Spanish', lines: ['¡Guau! ¿Viste eso?', 'No te preocupes, ¡tengo una idea!', '¡Podemos hacerlo juntos!', 'Ya casi... ¡sigue adelante!', '¡Lo logramos! ¡Gran trabajo en equipo!', '¡Fue la mejor aventura de todas!'] },
+  ar: { label: 'Arabic', lines: ['واو! هل رأيت ذلك؟', 'لا تقلق، لدي فكرة!', 'يمكننا فعل هذا معًا!', 'اقتربنا... واصل التقدم!', 'لقد نجحنا! عمل جماعي رائع!', 'كانت هذه أفضل مغامرة على الإطلاق!'] },
+  'roman-urdu': { label: 'Roman Urdu', lines: ['Wah! Kya tum ne woh dekha?', 'Fikar na karo, mere paas ek idea hai!', 'Hum ye mil kar kar sakte hain!', 'Bas thoda sa aur... chalte raho!', 'Hum ne kar dikhaya! Shandaar teamwork!', 'Ye ab tak ka sab se best adventure tha!'] }
+};
+function normalizeDialogueLanguage(value) {
+  const v = String(value == null ? '' : value).trim().toLowerCase().replace(/[_\s]+/g, '-');
+  if (!v || v === 'auto') return null;
+  const aliases = { english:'en', en:'en', hindi:'hi', hi:'hi', urdu:'ur', ur:'ur', french:'fr', francais:'fr', 'français':'fr', fr:'fr', spanish:'es', espanol:'es', 'español':'es', es:'es', arabic:'ar', ar:'ar', 'roman-urdu':'roman-urdu', romanurdu:'roman-urdu', off:'off', none:'off', 'dialogue-off':'off' };
+  return aliases[v] || null;
+}
+function detectDialogueLanguage(text) {
+  const t = String(text || '').toLowerCase();
+  const langs = [
+    ['roman-urdu', 'roman urdu|roman-urdu'],
+    ['hi', 'hindi|हिंदी|हिन्दी'],
+    ['ur', 'urdu|اردو'],
+    ['fr', 'french|français|francais|फ़्रेंच|فرانسیسی'],
+    ['es', 'spanish|español|espanol|स्पेनिश|ہسپانوی'],
+    ['ar', 'arabic|अरबी|عربی'],
+    ['en', 'english|अंग्रेज़ी|انگریزی']
+  ];
+  for (const [code, words] of langs) {
+    const w = '(?:' + words + ')';
+    if (new RegExp('dialog\\w*[^.!?]{0,24}?' + w).test(t) ||
+        new RegExp(w + '[^.!?]{0,24}?(dialog|mein|men|language|zubaan|zuban|bhasha|भाषा|زبان)').test(t) ||
+        new RegExp('\\b(in|mein|men)\\s+' + w + '\\b').test(t)) return code;
+  }
+  if (/(dialogue|dialog)\s*(off|band|nahi|नहीं|بند)/.test(t)) return 'off';
+  return null;
+}
+// ---- end dialogue languages ----
+
+function selectedDialogueLanguage(message) {
+  const detected = detectDialogueLanguage(message);
+  const sel = $('#dialogueLangSelect');
+  if (detected && sel) sel.value = detected;
+  return detected || (sel ? sel.value : 'en') || 'en';
+}
 function localPack(message) {
   const duration = Number($('#durationSelect').value) || 30;
   const count = Math.max(1, Math.round(duration/10));
-  const scenes = Array.from({length:count}, (_,i)=>({
+  const dialogueLanguage = selectedDialogueLanguage(message);
+  const dialogueInfo = DIALOGUE_LANGUAGES[dialogueLanguage] || null;
+  const dialogueLabel = dialogueInfo ? dialogueInfo.label : 'Off';
+  const scenes = Array.from({length:count}, (_,i)=>{
+    const dialogue = dialogueInfo ? dialogueInfo.lines[i % dialogueInfo.lines.length] : null;
+    return {
     scene:i+1, time:(i*10)+'-'+((i+1)*10)+'s',
     imagePrompt:'Bright full-colour 3D cartoon, '+message+', scene '+(i+1)+', hero large and clear, deep focus, no text, 16:9.',
-    videoPrompt:'10-second animated clip: '+message+', clear action, smooth camera move, character faces camera for dialogue, lip-sync word by word.',
-    dialogue:i===0?'Whoa! Did you see that?':'Come on, we can do it together!',
-    voiceDirection:'Small high cheerful voice, clear and loud over music.',
+    videoPrompt:'10-second animated clip: '+message+', clear action, smooth camera move, '+(dialogue ? 'character faces camera for the '+dialogueLabel+' dialogue \u201C'+dialogue+'\u201D, lip-sync word by word.' : 'no dialogue.'),
+    dialogue,
+    voiceDirection:dialogue ? 'Small high cheerful '+dialogueLabel+' voice; dialogue spoken in '+dialogueLabel+'; clear and loud over music.' : 'No dialogue in this scene; natural ambience and background music only.',
     music:'Cheerful background music, strong and clear, quieter under dialogue.',
     camera:'Wide hero shot, character half frame height or more, everything sharp.'
-  }));
-  return { reply:'Your video pack is ready.', pack:{ title:message.slice(0,80), durationSeconds:duration, category:state.category, style:$('#styleSelect').value, size:$('#sizeSelect').value, sceneCount:count, scenes } };
+    };
+  });
+  return { reply:'Your video pack is ready'+(dialogueInfo ? ' with '+dialogueLabel+' dialogue.' : '.'), pack:{ title:message.slice(0,80), durationSeconds:duration, dialogueLanguage, dialogueLanguageLabel:dialogueLabel, category:state.category, style:$('#styleSelect').value, size:$('#sizeSelect').value, sceneCount:count, scenes } };
 }
 
 
@@ -604,7 +655,8 @@ async function sendMessage(rawMessage) {
         category: state.category,
         durationSeconds: Number($('#durationSelect').value),
         style: $('#styleSelect').value,
-        size: $('#sizeSelect').value
+        size: $('#sizeSelect').value,
+        dialogueLanguage: selectedDialogueLanguage(message)
       })
     });
     if (!response.ok) throw new Error('Request failed');
