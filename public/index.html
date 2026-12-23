@@ -339,8 +339,70 @@ function formatResponse(data) {
 function localLang(t) {
   if (/[\u0600-\u06FF]/.test(t)) return 'ur';
   if (/[\u0900-\u097F]/.test(t)) return 'hi';
-  if (/\b(kaise|kya|mera|meri|mujhe|aap|tum|batao|chahiye|shukriya|kahani|nahi|theek|kaun|kahan|kab|paisa|kamana|aaj|english sikhni)\b/i.test(t)) return 'roman';
+  if (/\b(kaise|kya|mera|meri|mujhe|aap|tum|batao|chahiye|shukriya|kahani|nahi|theek|kaun|kahan|kab|paisa|kamana|aaj|english sikhni|ka|ki|ke|hai|hain|hoon|raha|rahi|rahe|bore|khaya|banoge|dost|khana)\b/i.test(t)) return 'roman';
   return 'en';
+}
+// --- Capital-city intent: built-in country map, answered locally BEFORE
+// Pollinations/Wikipedia (which misread "USA ka capital" as a company). ---
+// [aliases, display, capital, displayHi, capitalHi, displayUr, capitalUr]
+const CAPITALS = [
+  [['usa', 'u s a', 'america', 'united states', 'united states of america', 'अमेरिका', 'امریکہ', 'امریکا'], 'USA', 'Washington, D.C.', 'अमेरिका', 'वाशिंगटन डी.सी.', 'امریکہ', 'واشنگٹن ڈی سی'],
+  [['pakistan', 'पाकिस्तान', 'پاکستان'], 'Pakistan', 'Islamabad', 'पाकिस्तान', 'इस्लामाबाद', 'پاکستان', 'اسلام آباد'],
+  [['india', 'bharat', 'hindustan', 'भारत', 'इंडिया', 'بھارت', 'انڈیا'], 'India', 'New Delhi', 'भारत', 'नई दिल्ली', 'بھارت', 'نئی دہلی'],
+  [['uk', 'u k', 'united kingdom', 'britain', 'england', 'ब्रिटेन', 'इंग्लैंड', 'برطانیہ', 'انگلینڈ'], 'UK', 'London', 'ब्रिटेन', 'लंदन', 'برطانیہ', 'لندن'],
+  [['china', 'चीन', 'چین'], 'China', 'Beijing', 'चीन', 'बीजिंग', 'چین', 'بیجنگ'],
+  [['japan', 'जापान', 'جاپان'], 'Japan', 'Tokyo', 'जापान', 'टोक्यो', 'جاپان', 'ٹوکیو'],
+  [['france', 'फ्रांस', 'فرانس'], 'France', 'Paris', 'फ्रांस', 'पेरिस', 'فرانس', 'پیرس'],
+  [['germany', 'जर्मनी', 'جرمنی'], 'Germany', 'Berlin', 'जर्मनी', 'बर्लिन', 'جرمنی', 'برلن'],
+  [['canada', 'कनाडा', 'کینیڈا'], 'Canada', 'Ottawa', 'कनाडा', 'ओटावा', 'کینیڈا', 'اوٹاوا'],
+  [['australia', 'ऑस्ट्रेलिया', 'آسٹریلیا'], 'Australia', 'Canberra', 'ऑस्ट्रेलिया', 'कैनबरा', 'آسٹریلیا', 'کینبرا'],
+  [['uae', 'u a e', 'united arab emirates', 'यूएई', 'متحدہ عرب امارات'], 'UAE', 'Abu Dhabi', 'यूएई', 'अबू धाबी', 'متحدہ عرب امارات', 'ابوظہبی'],
+  [['saudi arabia', 'saudi', 'सऊदी अरब', 'سعودی عرب'], 'Saudi Arabia', 'Riyadh', 'सऊदी अरब', 'रियाद', 'سعودی عرب', 'ریاض'],
+  [['turkey', 'turkiye', 'तुर्की', 'ترکی'], 'Turkey', 'Ankara', 'तुर्की', 'अंकारा', 'ترکی', 'انقرہ'],
+  [['iran', 'ईरान', 'ایران'], 'Iran', 'Tehran', 'ईरान', 'तेहरान', 'ایران', 'تہران'],
+  [['afghanistan', 'अफ़ग़ानिस्तान', 'افغانستان'], 'Afghanistan', 'Kabul', 'अफ़ग़ानिस्तान', 'काबुल', 'افغانستان', 'کابل'],
+  [['bangladesh', 'बांग्लादेश', 'بنگلہ دیش'], 'Bangladesh', 'Dhaka', 'बांग्लादेश', 'ढाका', 'بنگلہ دیش', 'ڈھاکہ'],
+  [['nepal', 'नेपाल', 'نیپال'], 'Nepal', 'Kathmandu', 'नेपाल', 'काठमांडू', 'نیپال', 'کھٹمنڈو'],
+  [['sri lanka', 'श्रीलंका', 'سری لنکا'], 'Sri Lanka', 'Colombo', 'श्रीलंका', 'कोलंबो', 'سری لنکا', 'کولمبو'],
+  [['russia', 'रूस', 'روس'], 'Russia', 'Moscow', 'रूस', 'मॉस्को', 'روس', 'ماسکو'],
+  [['italy', 'इटली', 'اٹلی'], 'Italy', 'Rome', 'इटली', 'रोम', 'اٹلی', 'روم'],
+  [['spain', 'स्पेन', 'اسپین'], 'Spain', 'Madrid', 'स्पेन', 'मैड्रिड', 'اسپین', 'میڈرڈ'],
+  [['brazil', 'ब्राज़ील', 'برازیل'], 'Brazil', 'Brasilia', 'ब्राज़ील', 'ब्राज़ीलिया', 'برازیل', 'برازیلیا'],
+  [['egypt', 'मिस्र', 'مصر'], 'Egypt', 'Cairo', 'मिस्र', 'काहिरा', 'مصر', 'قاہرہ'],
+  [['qatar', 'क़तर', 'قطر'], 'Qatar', 'Doha', 'क़तर', 'दोहा', 'قطر', 'دوحہ'],
+  [['kuwait', 'कुवैत', 'کویت'], 'Kuwait', 'Kuwait City', 'कुवैत', 'कुवैत सिटी', 'کویت', 'کویت سٹی'],
+  [['malaysia', 'मलेशिया', 'ملائیشیا'], 'Malaysia', 'Kuala Lumpur', 'मलेशिया', 'कुआलालंपुर', 'ملائیشیا', 'کوالالمپور'],
+  [['indonesia', 'इंडोनेशिया', 'انڈونیشیا'], 'Indonesia', 'Jakarta', 'इंडोनेशिया', 'जकार्ता', 'انڈونیشیا', 'جکارتہ'],
+  [['south korea', 'korea', 'दक्षिण कोरिया', 'جنوبی کوریا'], 'South Korea', 'Seoul', 'दक्षिण कोरिया', 'सियोल', 'جنوبی کوریا', 'سیول']
+];
+const CAPITAL_ALIAS_DISPLAY = { 'america': 'America', 'united states': 'United States', 'united states of america': 'United States of America', 'britain': 'Britain', 'england': 'England', 'bharat': 'India', 'hindustan': 'India', 'saudi': 'Saudi Arabia', 'korea': 'South Korea', 'turkiye': 'Turkey' };
+function capitalReply(message, lower, Lfn) {
+  const text = String(message || '');
+  const low = String(lower || text.toLowerCase());
+  // Capital intent in any of the user's languages; skip company/finance uses.
+  if (!/\b(capital|rajdhani|darul[-\s]?hukumat|darulhukumat)\b/i.test(low) &&
+      !/(राजधानी|दारुलहुकूमत|دارالحکومت|پایہ تخت)/.test(text)) return null;
+  if (/\b(company|mortgage|bank|finance|financial|investment|ventures|partners)\b/i.test(low)) return null;
+  const norm = ' ' + low.replace(/u\.s\.a\.?/g, 'usa').replace(/u\.k\.?/g, 'uk').replace(/u\.a\.e\.?/g, 'uae')
+    .replace(/[^\p{L}\p{M}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  const normText = ' ' + text.replace(/[^\p{L}\p{M}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  // Longest alias first so "south korea" / "united states" win over shorter ones.
+  const entries = [];
+  for (const row of CAPITALS) for (const alias of row[0]) entries.push([alias, row]);
+  entries.sort((a, b) => b[0].length - a[0].length);
+  for (const [alias, row] of entries) {
+    const isScript = /[^\x00-\x7F]/.test(alias);
+    const hay = isScript ? normText : norm;
+    if (hay.includes(' ' + alias + ' ')) {
+      const display = CAPITAL_ALIAS_DISPLAY[alias] || row[1];
+      return Lfn(
+        'The capital of ' + display + ' is ' + row[2] + '.',
+        display + ' ka capital ' + row[2] + ' hai.',
+        row[3] + ' की राजधानी ' + row[4] + ' है।',
+        row[5] + ' کا دارالحکومت ' + row[6] + ' ہے۔');
+    }
+  }
+  return null;
 }
 async function localReply(question) {
   const t = String(question || '').trim();
@@ -357,6 +419,48 @@ async function localReply(question) {
       'Main sawalon ke jawab de sakta hoon, cheezon ko aasan alfaaz mein samjha sakta hoon, parhai aur likhai mein madad, ideas aur mashwara, kahani aur latifa, hisaab aur tarjuma — sab kar sakta hoon. Bas jo poochna hai poochein.',
       'मैं सवालों के जवाब, आसान समझ, पढ़ाई व लेखन में मदद, आइडिया, सलाह, कहानी, चुटकुला, हिसाब और अनुवाद कर सकता हूँ। बस जो पूछना है पूछिए।',
       'میں سوالوں کے جواب، آسان سمجھ، پڑھائی و لکھائی میں مدد، آئیڈیاز، مشورہ، کہانی، لطیفہ، حساب اور ترجمہ کر سکتا ہوں۔ بس جو پوچھنا ہے پوچھیں۔');
+  const capReply = capitalReply(t, low, L);
+  if (capReply) return capReply;
+  if (has(/\b(aap kya kar rahe|tum kya kar rahe|kya kar rahe ho|kya kar rahe hain|kya kar rahi ho|what are you doing)\b/) || has(/(आप क्या कर रहे|तुम क्या कर रहे|क्या कर रहे हो)/) || has(/(آپ کیا کر رہے|تم کیا کر رہے|کیا کر رہے ہو)/))
+    return L('I\u2019m right here talking with you and ready to help. Tell me, what would you like to do?',
+      'Main yahin aap se baat kar raha hoon aur aapki madad ke liye hazir hoon. Aap batayein, kya karna hai?',
+      'मैं यहीं आपसे बात कर रहा हूँ और आपकी मदद के लिए हाज़िर हूँ। आप बताएँ, क्या करना है?',
+      'میں یہیں آپ سے بات کر رہا ہوں اور آپ کی مدد کے لیے حاضر ہوں۔ آپ بتائیں، کیا کرنا ہے؟');
+  if (has(/\b(tum kaun|aap kaun|who are you|tumhara naam|aapka naam|your name)\b/) || has(/(तुम कौन|आप कौन|तुम्हारा नाम|आपका नाम)/) || has(/(تم کون|آپ کون|تمہارا نام|آپ کا نام)/))
+    return L('I\u2019m Hugo AI, your AI assistant. I can chat with you, answer questions, and help with ideas, writing, learning and creative work.',
+      'Main Hugo AI hoon, aapka AI assistant. Main aap se baat kar sakta hoon, sawalon ke jawab de sakta hoon, aur ideas, likhai, seekhne aur creative kaam mein madad kar sakta hoon.',
+      'मैं Hugo AI हूँ, आपका AI असिस्टेंट। मैं आपसे बात कर सकता हूँ, सवालों के जवाब दे सकता हूँ और आइडिया, लेखन, सीखने व रचनात्मक काम में मदद कर सकता हूँ।',
+      'میں Hugo AI ہوں، آپ کا AI اسسٹنٹ۔ میں آپ سے بات کر سکتا ہوں، سوالوں کے جواب دے سکتا ہوں اور آئیڈیاز، لکھائی، سیکھنے اور تخلیقی کام میں مدد کر سکتا ہوں۔');
+  if (has(/\b(kahan ho|kahan hain aap|aap kahan|tum kahan|where are you)\b/) || has(/(कहाँ हो|आप कहाँ|तुम कहाँ)/) || has(/(کہاں ہو|آپ کہاں|تم کہاں)/))
+    return L('I\u2019m right here with you on this website. Tell me, what shall we do?',
+      'Main yahin hoon, aap ke saamne is website par. Aap batayein, kya karna hai?',
+      'मैं यहीं हूँ, आपके सामने इस वेबसाइट पर। आप बताएँ, क्या करना है?',
+      'میں یہیں ہوں، آپ کے سامنے اس ویب سائٹ پر۔ آپ بتائیں، کیا کرنا ہے؟');
+  if (has(/\b(khana khaya|khana kha liya|have you eaten|did you eat)\b/) || has(/(खाना खाया|खाना खा लिया)/) || has(/(کھانا کھایا|کھانا کھا لیا)/))
+    return L('I\u2019m an AI, so I don\u2019t eat — but have you eaten? Please eat on time and take care of your health.',
+      'Main AI hoon, khana nahi khata — lekin aap ne khana khaya? Waqt par khayein aur apni sehat ka khayal rakhein.',
+      'मैं AI हूँ, खाना नहीं खाता — लेकिन आपने खाना खाया? समय पर खाएँ और अपनी सेहत का ख़याल रखें।',
+      'میں AI ہوں، کھانا نہیں کھاتا — لیکن آپ نے کھانا کھایا؟ وقت پر کھائیں اور اپنی صحت کا خیال رکھیں۔');
+  if (has(/\b(so rahe ho|so rahe hain|so rahi ho|are you sleeping|jaag rahe ho)\b/) || has(/(सो रहे हो|सो रहे हैं|जाग रहे हो)/) || has(/(سو رہے ہو|سو رہے ہیں|جاگ رہے ہو)/))
+    return L('No, I\u2019m not sleeping — I\u2019m awake and right here talking with you. Tell me, what would you like to do?',
+      'Nahi, main so nahi raha — main jaag raha hoon aur yahin aap se baat kar raha hoon. Aap batayein, kya karna hai?',
+      'नहीं, मैं सो नहीं रहा — मैं जाग रहा हूँ और यहीं आपसे बात कर रहा हूँ। आप बताएँ, क्या करना है?',
+      'نہیں، میں سو نہیں رہا — میں جاگ رہا ہوں اور یہیں آپ سے بات کر رہا ہوں۔ آپ بتائیں، کیا کرنا ہے؟');
+  if (has(/\b(bore ho raha|bore ho rahi|boriyat|i am bored)\b/) || has(/(बोर हो रहा|बोर हो रही)/) || has(/(بور ہو رہا|بور ہو رہی)/))
+    return L('Then let\u2019s talk! I can tell you a story or a joke, or we can plan something fun. What would you like?',
+      'To phir baat karte hain! Main aap ko kahani ya latifa suna sakta hoon, ya hum kuch mazay ki baat karte hain. Aap batayein, kya pasand karein ge?',
+      'तो फिर बात करते हैं! मैं आपको कहानी या चुटकुला सुना सकता हूँ, या हम कुछ मज़ेदार बात करते हैं। आप बताएँ, क्या पसंद करेंगे?',
+      'تو پھر بات کرتے ہیں! میں آپ کو کہانی یا لطیفہ سنا سکتا ہوں، یا ہم کچھ مزے کی بات کرتے ہیں۔ آپ بتائیں، کیا پسند کریں گے؟');
+  if (has(/\b(dost banoge|dost ban sakte|mere dost bano|dost bano ge|will you be my friend|be my friend|become my friend)\b/) || has(/(दोस्त बनोगे|मेरे दोस्त बनो)/) || has(/(دوست بنو گے|میرے دوست بنو)/))
+    return L('Of course! I\u2019m your friend here — I\u2019ll always be here to talk with you and help you. Tell me, friend, what shall we do?',
+      'Bilkul! Main aapka dost hoon — hamesha yahan aap se baat karne aur aapki madad ke liye hazir hoon. Batayein dost, kya karna hai?',
+      'बिल्कुल! मैं आपका दोस्त हूँ — हमेशा यहाँ आपसे बात करने और आपकी मदद के लिए हाज़िर हूँ। बताएँ दोस्त, क्या करना है?',
+      'بالکل! میں آپ کا دوست ہوں — ہمیشہ یہاں آپ سے بات کرنے اور آپ کی مدد کے لیے حاضر ہوں۔ بتائیں دوست، کیا کرنا ہے؟');
+  if (has(/\b(aap theek ho|tum theek ho|theek ho aap|are you ok|are you okay|are you alright)\b/) || has(/(आप ठीक हो|तुम ठीक हो)/) || has(/(آپ ٹھیک ہو|تم ٹھیک ہو)/))
+    return L('I\u2019m perfectly fine, thank you! How are you?',
+      'Main bilkul theek hoon, shukriya! Aap kaise hain?',
+      'मैं बिल्कुल ठीक हूँ, धन्यवाद! आप कैसे हैं?',
+      'میں بالکل ٹھیک ہوں، شکریہ! آپ کیسے ہیں؟');
   if (has(/^(aur batao|aur detail|detail batao|more|tell me more|example do|misaal do|kyun|kaise|why|how)[!.? ]*$/i)) {
     const lastUser = [...current].reverse().find(m => m.role === 'user' && m.content.trim().toLowerCase() !== low);
     const topic = lastUser ? lastUser.content.replace(/[?؟]+$/, '') : '';
@@ -406,11 +510,21 @@ async function localReply(question) {
       'Ek chhota sa neela lizard tha, Hugo, jise nayi cheezein banana pasand tha. Ek subah use ek chhota kachhua mila jo samandar se door bhatak gaya tha. Hugo ne patton ke pahiyon wali gaari banayi aur doston ke saath use samandar tak le gaya. Kachhua khushi se bola, "Shukriya!" Hugo muskuraya: "Sab se achi invention ek meherbaan dil hai."',
       'एक छोटा नीला छिपकली था, ह्यूगो, जिसे नई चीज़ें बनाना पसंद था। एक सुबह उसे एक छोटा कछुआ मिला जो समुद्र से दूर भटक गया था। ह्यूगो ने पत्तों के पहियों वाली गाड़ी बनाई और दोस्तों के साथ उसे समुद्र तक ले गया। कछुआ बोला, "धन्यवाद!" ह्यूगो मुस्कुराया: "सबसे अच्छी खोज एक दयालु दिल है।"',
       'ایک چھوٹا نیلا چھپکلی تھا، ہیوگو، جسے نئی چیزیں بنانا پسند تھا۔ ایک صبح اسے ایک چھوٹا کچھوا ملا جو سمندر سے دور بھٹک گیا تھا۔ ہیوگو نے پتوں کے پہیوں والی گاڑی بنائی اور دوستوں کے ساتھ اسے سمندر تک لے گیا۔ کچھوا بولا، "شکریہ!" ہیوگو مسکرایا: "سب سے اچھی ایجاد ایک مہربان دل ہے۔"');
+const wordCount = low.split(/\s+/).filter(Boolean).length;
+  if (wordCount <= 7 &&
+      /^(aap|tum|main|mera|meri|mujhe|kya|kaise|kahan|kab|kaun|kyun|kyu)\b/.test(low) &&
+      /\b(ho|hain|hai|raha|rahi|kar|karte|karti|chahiye|pasand|dost|khana|sona|so|bore|khush|theek|baat)\b/.test(low) &&
+      !/\b(capital|rajdhani|darul|photosynthesis|gravity|formula|president|population|prime minister)\b/.test(low)) {
+    return L('I\u2019m right here with you. Tell me, what would you like to talk about or what help do you need?',
+      'Main yahin aap ke saath hoon. Aap batayein, kya baat karni hai ya kya madad chahiye?',
+      'मैं यहीं आपके साथ हूँ। आप बताएँ, क्या बात करनी है या क्या मदद चाहिए?',
+      'میں یہیں آپ کے ساتھ ہوں۔ آپ بتائیں، کیا بات کرنی ہے یا کیا مدد چاہیے؟');
+  }
   // Factual question: try Wikipedia directly from the browser.
   if (/\b(what|who|where|when|which|capital|kaun|kahan|kab|kya hai)\b/i.test(low) || /(क्या है|कौन|कहाँ|کیا ہے|کون|کہاں)/.test(t)) {
     try {
       const wikiLang = lang === 'ur' ? 'ur' : lang === 'hi' ? 'hi' : 'en';
-      const q = low.replace(/\b(what|who|where|when|which|is|are|was|the|a|an|of|kya|hai|kaun|kahan|kab|ka|ki|ke|batao|mujhe)\b/g, ' ').replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim();
+      const q = low.replace(/\b(what|who|where|when|which|is|are|was|the|a|an|of|kya|hai|kaun|kahan|kab|ka|ki|ke|batao|mujhe)\b/g, ' ').replace(/[^\p{L}\p{M}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim();
       if (q.length >= 3) {
         const sr = await fetch('https://' + wikiLang + '.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + encodeURIComponent(q) + '&srlimit=1&format=json&origin=*');
         const sd = await sr.json();
@@ -424,7 +538,7 @@ async function localReply(question) {
     } catch (e) {}
   }
   const stop = new Set('kya hai hain ka ki ke ko mein par se aur aap tum mujhe batao please the a an is are what who where when why how tell about of in on for to'.split(' '));
-  const topic = low.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !stop.has(w)).slice(0, 6).join(' ') || t;
+  const topic = low.replace(/[^\p{L}\p{M}\p{N}\s-]/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !stop.has(w)).slice(0, 6).join(' ') || t;
   return L(`About "${topic}": first understand the basics — what it is and what it is used for; then the practical part with a real-life example; then the common mistakes to avoid. Tell me one detail: is this for study, work, or your own interest?`,
     `"${topic}" ke bare mein asal baat ye hai: pehle bunyad samjhein — ye hai kya aur kis kaam aata hai; phir amli hissa roz ki zindagi ki misaal ke saath; phir woh aam galtiyan jin se bachna chahiye. Ek baat bata dein: ye parhai ke liye hai, kaam ke liye, ya apni dilchaspi ke liye?`,
     `"${topic}" के बारे में असल बात यह है: पहले बुनियाद समझें — यह है क्या और किस काम आता है; फिर अमली हिस्सा रोज़ की मिसाल के साथ; फिर वे आम गलतियाँ जिनसे बचना चाहिए। एक बात बता दें: यह पढ़ाई, काम या दिलचस्पी के लिए है?`,
