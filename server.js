@@ -27,7 +27,10 @@ function sendJson(res, status, data) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(body),
-    'Cache-Control': 'no-store'
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS'
   });
   res.end(body);
 }
@@ -926,6 +929,7 @@ async function chatResponse(body = {}) {
 }
 
 async function handleApi(req, res, pathname) {
+  if (req.method === 'OPTIONS') return sendJson(res, 200, { ok: true });
   if (pathname === '/health' && req.method === 'GET') {
     return sendJson(res, 200, { ok: true, app: 'Hugo AI', status: 'running', modelConfigured: modelConfigured() });
   }
