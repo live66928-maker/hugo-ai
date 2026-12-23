@@ -1,0 +1,1 @@
+{"description":"Hugo AI standalone Node.js app for Render free hosting","engines":{"node":">=18"},"main":"server.js","name":"hugo-ai","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
