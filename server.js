@@ -785,32 +785,36 @@ function modelConfigured() {
 async function geminiReply(message, history) {
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY;
   if (!key) return null;
-  const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-    encodeURIComponent(model) + ':generateContent';
+  const models = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] :
+    ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
   const contents = historyLines(history).map(m => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }]
   }));
   contents.push({ role: 'user', parts: [{ text: message }] });
-  try {
-    const res = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents,
-        generationConfig: { maxOutputTokens: 700 }
-      })
-    }, 20000);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const candidate = data && data.candidates && data.candidates[0];
-    const parts = candidate && candidate.content && candidate.content.parts;
-    if (!Array.isArray(parts)) return null;
-    const text = parts.map(p => (p && p.text) || '').join('').trim();
-    return text || null;
-  } catch { return null; }
+  for (const model of models) {
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+      encodeURIComponent(model) + ':generateContent';
+    try {
+      const res = await fetchWithTimeout(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents,
+          generationConfig: { maxOutputTokens: 700 }
+        })
+      }, 20000);
+      if (!res.ok) continue;
+      const data = await res.json();
+      const candidate = data && data.candidates && data.candidates[0];
+      const parts = candidate && candidate.content && candidate.content.parts;
+      if (!Array.isArray(parts)) continue;
+      const text = parts.map(p => (p && p.text) || '').join('').trim();
+      if (text) return text;
+    } catch { continue; }
+  }
+  return null;
 }
 
 async function modelReply(message, history) {
