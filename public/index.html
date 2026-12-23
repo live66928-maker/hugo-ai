@@ -343,7 +343,6 @@ function formatResponse(data) {
   if (Array.isArray(data.hashtags) && data.hashtags.length) {
     parts.push(data.hashtags.join(' '));
   }
-  if (data.imagePrompt) parts.push('Image prompt:\n' + data.imagePrompt);
   if (data.pack) parts.push(formatPack(data.pack));
   if (!parts.length && data.image_url) parts.push('Your image is ready.');
   return parts.join('\n\n') || 'No answer received.';
