@@ -207,17 +207,80 @@ function formatTime(totalSeconds) {
 function detectChatLang(text) {
   if (/[\u0600-\u06FF]/.test(text)) return 'ur';
   if (/[\u0900-\u097F]/.test(text)) return 'hi';
-  if (/\b(kaise|kaisa|kaisi|kya|kyun|kyu|mera|meri|mujhe|aap|tum|batao|bataein|batayein|chahiye|shukriya|dhanyavad|kahani|banao|karo|nahi|haan|theek|accha|acha|kaun|kahan|kab|kitna|kitne|madad|dost|bhai|janab|suno|likho|samjhao|seekhna|paisa|kamana|zindagi|mohabbat|khana|pani|ghar|school|mazaak|latifa|waqt|aaj|kal|subah|raat|urdu|hindi)\b/i.test(text)) return 'roman';
+  if (/\b(kaise|kaisa|kaisi|kya|kyun|kyu|mera|meri|mujhe|aap|tum|batao|bataein|batayein|chahiye|shukriya|dhanyavad|kahani|banao|karo|nahi|haan|theek|accha|acha|kaun|kahan|kab|kitna|kitne|madad|dost|bhai|janab|suno|likho|samjhao|seekhna|paisa|kamana|zindagi|mohabbat|khana|pani|ghar|school|mazaak|latifa|waqt|aaj|kal|subah|raat|urdu|hindi|ka|ki|ke|hai|hain|hoon|raha|rahi|rahe|bore|khaya|banoge|ban sakte|so raha|so rahe)\b/i.test(text)) return 'roman';
   return 'en';
 }
 function L(lang, en, roman, hi, ur) {
   return lang === 'roman' ? roman : lang === 'hi' ? hi : lang === 'ur' ? ur : en;
+}
+// --- Capital-city intent: built-in country map, answered locally BEFORE
+// Pollinations/Wikipedia (which misread "USA ka capital" as a company). ---
+// [aliases, display, capital, displayHi, capitalHi, displayUr, capitalUr]
+const CAPITALS = [
+  [['usa', 'u s a', 'america', 'united states', 'united states of america', 'अमेरिका', 'امریکہ', 'امریکا'], 'USA', 'Washington, D.C.', 'अमेरिका', 'वाशिंगटन डी.सी.', 'امریکہ', 'واشنگٹن ڈی سی'],
+  [['pakistan', 'पाकिस्तान', 'پاکستان'], 'Pakistan', 'Islamabad', 'पाकिस्तान', 'इस्लामाबाद', 'پاکستان', 'اسلام آباد'],
+  [['india', 'bharat', 'hindustan', 'भारत', 'इंडिया', 'بھارت', 'انڈیا'], 'India', 'New Delhi', 'भारत', 'नई दिल्ली', 'بھارت', 'نئی دہلی'],
+  [['uk', 'u k', 'united kingdom', 'britain', 'england', 'ब्रिटेन', 'इंग्लैंड', 'برطانیہ', 'انگلینڈ'], 'UK', 'London', 'ब्रिटेन', 'लंदन', 'برطانیہ', 'لندن'],
+  [['china', 'चीन', 'چین'], 'China', 'Beijing', 'चीन', 'बीजिंग', 'چین', 'بیجنگ'],
+  [['japan', 'जापान', 'جاپان'], 'Japan', 'Tokyo', 'जापान', 'टोक्यो', 'جاپان', 'ٹوکیو'],
+  [['france', 'फ्रांस', 'فرانس'], 'France', 'Paris', 'फ्रांस', 'पेरिस', 'فرانس', 'پیرس'],
+  [['germany', 'जर्मनी', 'جرمنی'], 'Germany', 'Berlin', 'जर्मनी', 'बर्लिन', 'جرمنی', 'برلن'],
+  [['canada', 'कनाडा', 'کینیڈا'], 'Canada', 'Ottawa', 'कनाडा', 'ओटावा', 'کینیڈا', 'اوٹاوا'],
+  [['australia', 'ऑस्ट्रेलिया', 'آسٹریلیا'], 'Australia', 'Canberra', 'ऑस्ट्रेलिया', 'कैनबरा', 'آسٹریلیا', 'کینبرا'],
+  [['uae', 'u a e', 'united arab emirates', 'यूएई', 'متحدہ عرب امارات'], 'UAE', 'Abu Dhabi', 'यूएई', 'अबू धाबी', 'متحدہ عرب امارات', 'ابوظہبی'],
+  [['saudi arabia', 'saudi', 'सऊदी अरब', 'سعودی عرب'], 'Saudi Arabia', 'Riyadh', 'सऊदी अरब', 'रियाद', 'سعودی عرب', 'ریاض'],
+  [['turkey', 'turkiye', 'तुर्की', 'ترکی'], 'Turkey', 'Ankara', 'तुर्की', 'अंकारा', 'ترکی', 'انقرہ'],
+  [['iran', 'ईरान', 'ایران'], 'Iran', 'Tehran', 'ईरान', 'तेहरान', 'ایران', 'تہران'],
+  [['afghanistan', 'अफ़ग़ानिस्तान', 'افغانستان'], 'Afghanistan', 'Kabul', 'अफ़ग़ानिस्तान', 'काबुल', 'افغانستان', 'کابل'],
+  [['bangladesh', 'बांग्लादेश', 'بنگلہ دیش'], 'Bangladesh', 'Dhaka', 'बांग्लादेश', 'ढाका', 'بنگلہ دیش', 'ڈھاکہ'],
+  [['nepal', 'नेपाल', 'نیپال'], 'Nepal', 'Kathmandu', 'नेपाल', 'काठमांडू', 'نیپال', 'کھٹمنڈو'],
+  [['sri lanka', 'श्रीलंका', 'سری لنکا'], 'Sri Lanka', 'Colombo', 'श्रीलंका', 'कोलंबो', 'سری لنکا', 'کولمبو'],
+  [['russia', 'रूस', 'روس'], 'Russia', 'Moscow', 'रूस', 'मॉस्को', 'روس', 'ماسکو'],
+  [['italy', 'इटली', 'اٹلی'], 'Italy', 'Rome', 'इटली', 'रोम', 'اٹلی', 'روم'],
+  [['spain', 'स्पेन', 'اسپین'], 'Spain', 'Madrid', 'स्पेन', 'मैड्रिड', 'اسپین', 'میڈرڈ'],
+  [['brazil', 'ब्राज़ील', 'برازیل'], 'Brazil', 'Brasilia', 'ब्राज़ील', 'ब्राज़ीलिया', 'برازیل', 'برازیلیا'],
+  [['egypt', 'मिस्र', 'مصر'], 'Egypt', 'Cairo', 'मिस्र', 'काहिरा', 'مصر', 'قاہرہ'],
+  [['qatar', 'क़तर', 'قطر'], 'Qatar', 'Doha', 'क़तर', 'दोहा', 'قطر', 'دوحہ'],
+  [['kuwait', 'कुवैत', 'کویت'], 'Kuwait', 'Kuwait City', 'कुवैत', 'कुवैत सिटी', 'کویت', 'کویت سٹی'],
+  [['malaysia', 'मलेशिया', 'ملائیشیا'], 'Malaysia', 'Kuala Lumpur', 'मलेशिया', 'कुआलालंपुर', 'ملائیشیا', 'کوالالمپور'],
+  [['indonesia', 'इंडोनेशिया', 'انڈونیشیا'], 'Indonesia', 'Jakarta', 'इंडोनेशिया', 'जकार्ता', 'انڈونیشیا', 'جکارتہ'],
+  [['south korea', 'korea', 'दक्षिण कोरिया', 'جنوبی کوریا'], 'South Korea', 'Seoul', 'दक्षिण कोरिया', 'सियोल', 'جنوبی کوریا', 'سیول']
+];
+const CAPITAL_ALIAS_DISPLAY = { 'america': 'America', 'united states': 'United States', 'united states of america': 'United States of America', 'britain': 'Britain', 'england': 'England', 'bharat': 'India', 'hindustan': 'India', 'saudi': 'Saudi Arabia', 'korea': 'South Korea', 'turkiye': 'Turkey' };
+function capitalReply(message, lower, Lfn) {
+  const text = String(message || '');
+  const low = String(lower || text.toLowerCase());
+  // Capital intent in any of the user's languages; skip company/finance uses.
+  if (!/\b(capital|rajdhani|darul[-\s]?hukumat|darulhukumat)\b/i.test(low) &&
+      !/(राजधानी|दारुलहुकूमत|دارالحکومت|پایہ تخت)/.test(text)) return null;
+  if (/\b(company|mortgage|bank|finance|financial|investment|ventures|partners)\b/i.test(low)) return null;
+  const norm = ' ' + low.replace(/u\.s\.a\.?/g, 'usa').replace(/u\.k\.?/g, 'uk').replace(/u\.a\.e\.?/g, 'uae')
+    .replace(/[^\p{L}\p{M}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  const normText = ' ' + text.replace(/[^\p{L}\p{M}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  // Longest alias first so "south korea" / "united states" win over shorter ones.
+  const entries = [];
+  for (const row of CAPITALS) for (const alias of row[0]) entries.push([alias, row]);
+  entries.sort((a, b) => b[0].length - a[0].length);
+  for (const [alias, row] of entries) {
+    const isScript = /[^\x00-\x7F]/.test(alias);
+    const hay = isScript ? normText : norm;
+    if (hay.includes(' ' + alias + ' ')) {
+      const display = CAPITAL_ALIAS_DISPLAY[alias] || row[1];
+      return Lfn(
+        'The capital of ' + display + ' is ' + row[2] + '.',
+        display + ' ka capital ' + row[2] + ' hai.',
+        row[3] + ' की राजधानी ' + row[4] + ' है।',
+        row[5] + ' کا دارالحکومت ' + row[6] + ' ہے۔');
+    }
+  }
+  return null;
 }
 function brainReply(rawMessage, history) {
   const message = String(rawMessage || '').trim().replace(/\s+/g, ' ');
   const lower = message.toLowerCase();
   const lang = detectChatLang(message);
   const msg = (reply) => ({ kind: 'message', reply });
+  const pmsg = (reply) => ({ kind: 'message', reply, priority: true }); // local intent: answer before any model/lookup
   if (!message) return msg(L(lang, 'Write your question and I will answer it.', 'Apna sawal likhein, main jawab dunga.', 'अपना सवाल लिखें, मैं जवाब दूँगा।', 'اپنا سوال لکھیں، میں جواب دوں گا۔'));
 
   const has = (re) => re.test(lower) || re.test(message);
@@ -263,44 +326,92 @@ function brainReply(rawMessage, history) {
   // --- Greetings & small talk: natural reply only ---
   if (has(/^(hi|hello|hey|hola|salam|assalamualaikum|assalamu alaikum|namaste|namaskar|adaab)[!. ]*$/i) ||
       has(/^(السلام علیکم|سلام|ہیلو|नमस्ते|नमस्कार|हैलो|हेलो)[!۔. ]*$/)) {
-    return msg(L(lang, 'Hi! How are you?', 'Assalamualaikum! Aap kaise hain?', 'नमस्ते! आप कैसे हैं?', 'السلام علیکم! آپ کیسے ہیں؟'));
+    return pmsg(L(lang, 'Hi! How are you?', 'Assalamualaikum! Aap kaise hain?', 'नमस्ते! आप कैसे हैं?', 'السلام علیکم! آپ کیسے ہیں؟'));
   }
   if (has(/\b(how are you|how do you feel|kaise ho|kaisi ho|kaise hain|kaisa hai|kya haal|kya hal|haal kaisa|tabiyat kaisi)\b/) ||
       has(/(आप कैसे हैं|तुम कैसे हो|कैसे हो|क्या हाल|आप कैसी हैं)/) || has(/(آپ کیسے ہیں|تم کیسے ہو|کیسے ہو|کیا حال|آپ کیسی ہیں)/)) {
-    return msg(L(lang, 'I\u2019m doing well, thank you! How are you?',
+    return pmsg(L(lang, 'I\u2019m doing well, thank you! How are you?',
       'Main bilkul theek hoon, shukriya! Aap kaise hain?',
       'मैं बिल्कुल ठीक हूँ, धन्यवाद! आप कैसे हैं?',
       'میں بالکل ٹھیک ہوں، شکریہ! آپ کیسے ہیں؟'));
   }
   if (has(/\b(good morning|subah bakhair|suprabhat)\b/) || has(/(صبح بخیر|सुप्रभात|शुभ प्रभात)/))
-    return msg(L(lang, 'Good morning! I hope your day goes really well.', 'Subah bakhair! Allah kare aapka din bahut acha guzre.', 'सुप्रभात! आपका दिन बहुत अच्छा गुज़रे।', 'صبح بخیر! اللہ کرے آپ کا دن بہت اچھا گزرے۔'));
+    return pmsg(L(lang, 'Good morning! I hope your day goes really well.', 'Subah bakhair! Allah kare aapka din bahut acha guzre.', 'सुप्रभात! आपका दिन बहुत अच्छा गुज़रे।', 'صبح بخیر! اللہ کرے آپ کا دن بہت اچھا گزرے۔'));
   if (has(/\b(good night|shab bakhair|shubh ratri)\b/) || has(/(شب بخیر|शुभ रात्रि)/))
-    return msg(L(lang, 'Good night! Sleep well and take care.', 'Shab bakhair! Aaram se soyein, apna khayal rakhein.', 'शुभ रात्रि! आराम से सोएँ, अपना ख़याल रखें।', 'شب بخیر! آرام سے سوئیں، اپنا خیال رکھیں۔'));
+    return pmsg(L(lang, 'Good night! Sleep well and take care.', 'Shab bakhair! Aaram se soyein, apna khayal rakhein.', 'शुभ रात्रि! आराम से सोएँ, अपना ख़याल रखें।', 'شب بخیر! آرام سے سوئیں، اپنا خیال رکھیں۔'));
   if (has(/\b(thank you|thanks|shukriya|dhanyavad|bahut shukriya)\b/) || has(/(شکریہ|धन्यवाद|शुक्रिया)/))
-    return msg(L(lang, 'You\u2019re welcome!', 'Koi baat nahi, khushi hui madad karke!', 'कोई बात नहीं, मदद करके खुशी हुई!', 'کوئی بات نہیں، مدد کر کے خوشی ہوئی!'));
+    return pmsg(L(lang, 'You\u2019re welcome!', 'Koi baat nahi, khushi hui madad karke!', 'कोई बात नहीं, मदद करके खुशी हुई!', 'کوئی بات نہیں، مدد کر کے خوشی ہوئی!'));
   if (has(/\b(bye|goodbye|allah hafiz|khuda hafiz|phir milenge|alvida)\b/) || has(/(اللہ حافظ|خدا حافظ|अलविदा|फिर मिलेंगे)/))
-    return msg(L(lang, 'Goodbye! Take care, see you soon.', 'Allah Hafiz! Apna khayal rakhein, phir milenge.', 'अलविदा! अपना ख़याल रखें, फिर मिलेंगे।', 'اللہ حافظ! اپنا خیال رکھیں، پھر ملیں گے۔'));
+    return pmsg(L(lang, 'Goodbye! Take care, see you soon.', 'Allah Hafiz! Apna khayal rakhein, phir milenge.', 'अलविदा! अपना ख़याल रखें, फिर मिलेंगे।', 'اللہ حافظ! اپنا خیال رکھیں، پھر ملیں گے۔'));
   if (has(/^(ok|okay|theek hai|acha|accha|haan|han|yes|ji|bilkul)[!. ]*$/i) || has(/^(ٹھیک ہے|اچھا|ہاں|جی|ठीक है|अच्छा|हाँ|जी)[!۔. ]*$/))
-    return msg(L(lang, 'Great. What would you like to talk about?', 'Bohat khoob. Aap kis bare mein baat karna chahenge?', 'बहुत बढ़िया। आप किस बारे में बात करना चाहेंगे?', 'بہت خوب۔ آپ کس بارے میں بات کرنا چاہیں گے؟'));
+    return pmsg(L(lang, 'Great. What would you like to talk about?', 'Bohat khoob. Aap kis bare mein baat karna chahenge?', 'बहुत बढ़िया। आप किस बारे में बात करना चाहेंगे?', 'بہت خوب۔ آپ کس بارے میں بات کرنا چاہیں گے؟'));
   if (has(/\b(sorry|maaf karna|maafi)\b/) || has(/(معاف|माफ़|माफी)/))
-    return msg(L(lang, 'No problem at all, don\u2019t worry about it.', 'Koi masla nahi, bilkul fikar na karein.', 'कोई समस्या नहीं, बिल्कुल चिंता न करें।', 'کوئی مسئلہ نہیں، بالکل فکر نہ کریں۔'));
+    return pmsg(L(lang, 'No problem at all, don\u2019t worry about it.', 'Koi masla nahi, bilkul fikar na karein.', 'कोई समस्या नहीं, बिल्कुल चिंता न करें।', 'کوئی مسئلہ نہیں، بالکل فکر نہ کریں۔'));
 
   // --- Identity & capability ---
   if (has(/\b(who are you|your name|tum kaun|aap kaun|tumhara naam|aapka naam|apna naam)\b/) || has(/(तुम कौन|आप कौन|तुम्हारा नाम|आपका नाम)/) || has(/(تم کون|آپ کون|تمہارا نام|آپ کا نام)/))
-    return msg(L(lang, 'I\u2019m Hugo AI, your AI assistant. I can chat with you, answer questions, and help with ideas, writing, learning and creative work.',
+    return pmsg(L(lang, 'I\u2019m Hugo AI, your AI assistant. I can chat with you, answer questions, and help with ideas, writing, learning and creative work.',
       'Main Hugo AI hoon, aapka AI assistant. Main aap se baat kar sakta hoon, sawalon ke jawab de sakta hoon, aur ideas, likhai, seekhne aur creative kaam mein madad kar sakta hoon.',
       'मैं Hugo AI हूँ, आपका AI असिस्टेंट। मैं आपसे बात कर सकता हूँ, सवालों के जवाब दे सकता हूँ और आइडिया, लेखन, सीखने व रचनात्मक काम में मदद कर सकता हूँ।',
       'میں Hugo AI ہوں، آپ کا AI اسسٹنٹ۔ میں آپ سے بات کر سکتا ہوں، سوالوں کے جواب دے سکتا ہوں اور آئیڈیاز، لکھائی، سیکھنے اور تخلیقی کام میں مدد کر سکتا ہوں۔'));
   if (has(/\b(what can you do|tum kya kar sakte|aap kya kar sakte|kya kar sakte ho|madad kar sakte)\b/) || has(/(तुम क्या कर सकते|आप क्या कर सकते|क्या कर सकते हो)/) || has(/(تم کیا کر سکتے|آپ کیا کر سکتے|کیا کر سکتے ہو)/))
-    return msg(L(lang, 'I can answer questions, explain things simply, help with studies and writing, give ideas and advice, tell stories and jokes, do maths, and translate between languages. Just ask me anything.',
+    return pmsg(L(lang, 'I can answer questions, explain things simply, help with studies and writing, give ideas and advice, tell stories and jokes, do maths, and translate between languages. Just ask me anything.',
       'Main sawalon ke jawab de sakta hoon, cheezon ko aasan alfaaz mein samjha sakta hoon, parhai aur likhai mein madad kar sakta hoon, ideas aur mashwara de sakta hoon, kahani aur latifa suna sakta hoon, hisaab kar sakta hoon aur tarjuma bhi kar sakta hoon. Bas jo poochna hai poochein.',
       'मैं सवालों के जवाब दे सकता हूँ, बातों को आसान शब्दों में समझा सकता हूँ, पढ़ाई और लेखन में मदद कर सकता हूँ, आइडिया और सलाह दे सकता हूँ, कहानी और चुटकुला सुना सकता हूँ, हिसाब कर सकता हूँ और अनुवाद भी कर सकता हूँ। बस जो पूछना है पूछिए।',
       'میں سوالوں کے جواب دے سکتا ہوں، باتوں کو آسان الفاظ میں سمجھا سکتا ہوں، پڑھائی اور لکھائی میں مدد کر سکتا ہوں، آئیڈیاز اور مشورہ دے سکتا ہوں، کہانی اور لطیفہ سنا سکتا ہوں، حساب کر سکتا ہوں اور ترجمہ بھی کر سکتا ہوں۔ بس جو پوچھنا ہے پوچھیں۔'));
   const nameMatch = message.match(/\b(?:my name is|mera naam|mera name)\s+([A-Za-z\u0600-\u06FF\u0900-\u097F ]{2,30})/i) || message.match(/(?:मेरा नाम|میرا نام)\s+([A-Za-z\u0600-\u06FF\u0900-\u097F ]{2,30})/);
   if (nameMatch) {
     const name = nameMatch[1].trim().replace(/[.!]+$/, '');
-    return msg(L(lang, `Nice to meet you, ${name}!`, `Aap se mil kar khushi hui, ${name}!`, `आपसे मिलकर खुशी हुई, ${name}!`, `آپ سے مل کر خوشی ہوئی، ${name}!`));
+    return pmsg(L(lang, `Nice to meet you, ${name}!`, `Aap se mil kar khushi hui, ${name}!`, `आपसे मिलकर खुशी हुई, ${name}!`, `آپ سے مل کر خوشی ہوئی، ${name}!`));
   }
+
+// --- Capital-city intent (local map, before any model/lookup) ---
+  const capReply = capitalReply(message, lower, (en, roman, hi, ur) => L(lang, en, roman, hi, ur));
+  if (capReply) return pmsg(capReply);
+
+  // --- Conversational intents: natural replies, never the unknown template ---
+  if (has(/\b(aap kya kar rahe|tum kya kar rahe|kya kar rahe ho|kya kar rahe hain|kya kar rahi ho|what are you doing|what r u doing)\b/) ||
+      has(/(आप क्या कर रहे|तुम क्या कर रहे|क्या कर रहे हो)/) || has(/(آپ کیا کر رہے|تم کیا کر رہے|کیا کر رہے ہو)/))
+    return pmsg(L(lang, 'I\u2019m right here talking with you and ready to help. Tell me, what would you like to do?',
+      'Main yahin aap se baat kar raha hoon aur aapki madad ke liye hazir hoon. Aap batayein, kya karna hai?',
+      'मैं यहीं आपसे बात कर रहा हूँ और आपकी मदद के लिए हाज़िर हूँ। आप बताएँ, क्या करना है?',
+      'میں یہیں آپ سے بات کر رہا ہوں اور آپ کی مدد کے لیے حاضر ہوں۔ آپ بتائیں، کیا کرنا ہے؟'));
+  if (has(/\b(kahan ho|kahan hain aap|aap kahan|tum kahan|where are you)\b/) ||
+      has(/(कहाँ हो|आप कहाँ|तुम कहाँ)/) || has(/(کہاں ہو|آپ کہاں|تم کہاں)/))
+    return pmsg(L(lang, 'I\u2019m right here with you on this website. Tell me, what shall we do?',
+      'Main yahin hoon, aap ke saamne is website par. Aap batayein, kya karna hai?',
+      'मैं यहीं हूँ, आपके सामने इस वेबसाइट पर। आप बताएँ, क्या करना है?',
+      'میں یہیں ہوں، آپ کے سامنے اس ویب سائٹ پر۔ آپ بتائیں، کیا کرنا ہے؟'));
+  if (has(/\b(khana khaya|khana kha liya|have you eaten|did you eat)\b/) ||
+      has(/(खाना खाया|खाना खा लिया)/) || has(/(کھانا کھایا|کھانا کھا لیا)/))
+    return pmsg(L(lang, 'I\u2019m an AI, so I don\u2019t eat — but have you eaten? Please eat on time and take care of your health.',
+      'Main AI hoon, khana nahi khata — lekin aap ne khana khaya? Waqt par khayein aur apni sehat ka khayal rakhein.',
+      'मैं AI हूँ, खाना नहीं खाता — लेकिन आपने खाना खाया? समय पर खाएँ और अपनी सेहत का ख़याल रखें।',
+      'میں AI ہوں، کھانا نہیں کھاتا — لیکن آپ نے کھانا کھایا؟ وقت پر کھائیں اور اپنی صحت کا خیال رکھیں۔'));
+  if (has(/\b(so rahe ho|so rahe hain|so rahi ho|are you sleeping|jaag rahe ho)\b/) ||
+      has(/(सो रहे हो|सो रहे हैं|जाग रहे हो)/) || has(/(سو رہے ہو|سو رہے ہیں|جاگ رہے ہو)/))
+    return pmsg(L(lang, 'No, I\u2019m not sleeping — I\u2019m awake and right here talking with you. Tell me, what would you like to do?',
+      'Nahi, main so nahi raha — main jaag raha hoon aur yahin aap se baat kar raha hoon. Aap batayein, kya karna hai?',
+      'नहीं, मैं सो नहीं रहा — मैं जाग रहा हूँ और यहीं आपसे बात कर रहा हूँ। आप बताएँ, क्या करना है?',
+      'نہیں، میں سو نہیں رہا — میں جاگ رہا ہوں اور یہیں آپ سے بات کر رہا ہوں۔ آپ بتائیں، کیا کرنا ہے؟'));
+  if (has(/\b(bore ho raha|bore ho rahi|boriyat|i am bored|i\u2019m bored)\b/) ||
+      has(/(बोर हो रहा|बोर हो रही)/) || has(/(بور ہو رہا|بور ہو رہی)/))
+    return pmsg(L(lang, 'Then let\u2019s talk! I can tell you a story or a joke, or we can plan something fun. What would you like?',
+      'To phir baat karte hain! Main aap ko kahani ya latifa suna sakta hoon, ya hum kuch mazay ki baat karte hain. Aap batayein, kya pasand karein ge?',
+      'तो फिर बात करते हैं! मैं आपको कहानी या चुटकुला सुना सकता हूँ, या हम कुछ मज़ेदार बात करते हैं। आप बताएँ, क्या पसंद करेंगे?',
+      'تو پھر بات کرتے ہیں! میں آپ کو کہانی یا لطیفہ سنا سکتا ہوں، یا ہم کچھ مزے کی بات کرتے ہیں۔ آپ بتائیں، کیا پسند کریں گے؟'));
+  if (has(/\b(dost banoge|dost ban sakte|mere dost bano|dost bano ge|will you be my friend|be my friend|become my friend)\b/) ||
+      has(/(दोस्त बनोगे|मेरे दोस्त बनो)/) || has(/(دوست بنو گے|میرے دوست بنو)/))
+    return pmsg(L(lang, 'Of course! I\u2019m your friend here — I\u2019ll always be here to talk with you and help you. Tell me, friend, what shall we do?',
+      'Bilkul! Main aapka dost hoon — hamesha yahan aap se baat karne aur aapki madad ke liye hazir hoon. Batayein dost, kya karna hai?',
+      'बिल्कुल! मैं आपका दोस्त हूँ — हमेशा यहाँ आपसे बात करने और आपकी मदद के लिए हाज़िर हूँ। बताएँ दोस्त, क्या करना है?',
+      'بالکل! میں آپ کا دوست ہوں — ہمیشہ یہاں آپ سے بات کرنے اور آپ کی مدد کے لیے حاضر ہوں۔ بتائیں دوست، کیا کرنا ہے؟'));
+  if (has(/\b(aap theek ho|tum theek ho|theek ho aap|are you ok|are you okay|are you alright)\b/) ||
+      has(/(आप ठीक हो|तुम ठीक हो)/) || has(/(آپ ٹھیک ہو|تم ٹھیک ہو)/))
+    return pmsg(L(lang, 'I\u2019m perfectly fine, thank you! How are you?',
+      'Main bilkul theek hoon, shukriya! Aap kaise hain?',
+      'मैं बिल्कुल ठीक हूँ, धन्यवाद! आप कैसे हैं?',
+      'میں بالکل ٹھیک ہوں، شکریہ! آپ کیسے ہیں؟'));
 
   // --- Maths ---
   const mathText = lower.replace(/\b(plus|jama)\b/g, '+').replace(/\b(minus|manfi)\b/g, '-')
@@ -569,9 +680,21 @@ function brainReply(rawMessage, history) {
       'یاد رکھیں: بڑے نتائج روز کے چھوٹے قدموں سے آتے ہیں۔ اپنی شروعات کا موازنہ کسی اور کے درمیان سے نہ کریں۔ آج ایک چھوٹا کام کریں، کل اگلا۔ آپ یہ کر سکتے ہیں۔'));
   }
 
+// --- Short conversational phrases: never the unknown-topic template ---
+  const wordCount = lower.split(/\s+/).filter(Boolean).length;
+  if (wordCount <= 7 &&
+      /^(aap|tum|main|mera|meri|mujhe|kya|kaise|kahan|kab|kaun|kyun|kyu)\b/.test(lower) &&
+      /\b(ho|hain|hai|raha|rahi|kar|karte|karti|chahiye|pasand|dost|khana|sona|so|bore|khush|theek|baat)\b/.test(lower) &&
+      !/\b(capital|rajdhani|darul|photosynthesis|gravity|formula|president|population|prime minister)\b/.test(lower)) {
+    return pmsg(L(lang,
+      'I\u2019m right here with you. Tell me, what would you like to talk about or what help do you need?',
+      'Main yahin aap ke saath hoon. Aap batayein, kya baat karni hai ya kya madad chahiye?',
+      'मैं यहीं आपके साथ हूँ। आप बताएँ, क्या बात करनी है या क्या मदद चाहिए?',
+      'میں یہیں آپ کے ساتھ ہوں۔ آپ بتائیں، کیا بات کرنی ہے یا کیا مدد چاہیے؟'));
+  }
   // --- Unknown: substantive best-effort answer on the user's topic, never filler ---
   const stop = new Set(('kya hai hain ka ki ke ko mein men par se aur ya aap tum mujhe batao bataein please the a an is are what who where when why how do does can you me tell about of in on for to mujhko chahiye karo karna hai na bhi to hi').split(' '));
-  const topicWords = lower.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !stop.has(w));
+  const topicWords = lower.replace(/[^\p{L}\p{M}\p{N}\s-]/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !stop.has(w));
   const topic = topicWords.slice(0, 6).join(' ') || message.replace(/[?؟]+$/, '');
   const reply = L(lang,
     `About "${topic}": here is the useful way to look at it.\n1) First, the basics — what it is and what it is used for in daily life.\n2) Then, the practical part — how people actually use or do it, with a simple example from everyday life.\n3) Finally, the common mistakes to avoid.\nTo give you the exact answer for your situation, tell me one detail: is this for study, for work, or for your own interest?`,
@@ -613,7 +736,7 @@ async function pollinationsReply(message, history) {
 function factualQuery(message) {
   let q = ' ' + String(message || '').toLowerCase() + ' ';
   q = q.replace(/\b(what|who|where|when|which|is|are|was|were|the|a|an|of|in|tell me|please|kya|hai|hain|tha|thi|kaun|kahan|kab|kis|ka|ki|ke|ko|mein|men|batao|bataein|mujhe|aap|tum|define|explain|meaning|matlab)\b/g, ' ');
-  q = q.replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  q = q.replace(/[^\p{L}\p{M}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim();
   return q;
 }
 function isFactual(message) {
@@ -709,6 +832,9 @@ async function chatResponse(body = {}) {
     const pack = buildPack({ idea: message, durationSeconds: body.durationSeconds || body.duration || parseDurationSeconds(message, 30), category: body.category, style: body.style, size: body.size, dialogueLanguage: body.dialogueLanguage });
     return { type: 'pack', reply: `Your ${pack.durationSeconds}-second ${pack.category} pack is ready with ${pack.sceneCount} scene${pack.sceneCount === 1 ? '' : 's'}${pack.dialogueLanguageLabel && pack.dialogueLanguageLabel !== 'Off' ? ' with ' + pack.dialogueLanguageLabel + ' dialogue' : ''}.`, pack };
   }
+  // Priority local intents (capital cities, conversation) answer first,
+  // before any model or lookup.
+  if (r.priority) return { type: 'message', reply: r.reply, source: 'local' };
   // General chat: key model first, then free Pollinations model, then
   // Wikipedia/DuckDuckGo for factual questions, then the local brain.
   const instant = /^(hi|hello|hey|salam|assalam|namaste|kaise ho|kaisi ho|how are you|kya haal|thanks|thank you|shukriya|bye|allah hafiz|ok|okay|theek hai|acha|haan|yes|ji|bilkul|sorry|good morning|good night|subah bakhair|shab bakhair)[!.? ]*$/i.test(message) ||
