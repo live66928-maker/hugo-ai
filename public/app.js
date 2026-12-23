@@ -4,7 +4,11 @@ const state = {
   mode: 'chat',
   category: 'cartoon3d',
   recent: JSON.parse(localStorage.getItem('hugo-ai-recent') || '[]'),
-  library: JSON.parse(localStorage.getItem('hugo-ai-library') || '[]')
+  library: JSON.parse(localStorage.getItem('hugo-ai-library') || '[]'),
+  voiceOn: localStorage.getItem('hugo-ai-voice-on') !== '0',
+  voiceCall: false,
+  recognition: null,
+  listening: false
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -393,19 +397,198 @@ function localPack(message) {
   return { reply:'Your video pack is ready.', pack:{ title:message.slice(0,80), durationSeconds:duration, category:state.category, style:$('#styleSelect').value, size:$('#sizeSelect').value, sceneCount:count, scenes } };
 }
 
+
+/* ---------- Voice system: mic input, spoken replies, voice call ---------- */
+function setVoiceStatus(text, kind) {
+  const el = $('#voiceStatus');
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'voice-status' + (kind ? ' ' + kind : '');
+}
+function recognitionLang() {
+  const sel = $('#voiceLangSelect');
+  const v = sel ? sel.value : 'auto';
+  return v === 'auto' ? 'ur-PK' : v; // Auto: Urdu first for this audience, Hindi/English selectable
+}
+function detectSpeechLang(text) {
+  const t = String(text || '');
+  if (/[\u0600-\u06FF]/.test(t)) return 'ur-PK';       // Urdu script
+  if (/[\u0900-\u097F]/.test(t)) return 'hi-IN';       // Hindi script
+  if (/\b(main|aap|kaise|theek|shukriya|mera|meri|mujhe|karo|banao|chahiye|nahi|hai|hoon|kya|kyun|batao|samajh|gaya|video banao|kahani)\b/i.test(t)) return 'hi-IN'; // Roman Urdu/Hindi reads best with Hindi voice
+  return 'en-US';
+}
+function pickVoice(lang) {
+  try {
+    const voices = window.speechSynthesis.getVoices() || [];
+    return voices.find((v) => v.lang && v.lang.toLowerCase() === lang.toLowerCase())
+      || voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()))
+      || null;
+  } catch { return null; }
+}
+function speakText(text) {
+  return new Promise((resolve) => {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 1200);
+    if (!clean || !('speechSynthesis' in window)) return resolve();
+    window.speechSynthesis.cancel();
+    const lang = detectSpeechLang(clean);
+    const chunks = clean.match(/[^.!?।]+[.!?।]*/g) || [clean];
+    let i = 0;
+    setVoiceStatus(state.voiceCall ? 'Hugo AI is speaking… then I will listen again.' : 'Hugo AI is speaking…', 'speaking');
+    const next = () => {
+      if (i >= chunks.length) {
+        if (!state.voiceCall) setVoiceStatus('Voice ready. Tap the mic to speak, or start a Voice Call.');
+        return resolve();
+      }
+      const u = new SpeechSynthesisUtterance(chunks[i++].trim());
+      u.lang = lang;
+      const v = pickVoice(lang);
+      if (v) u.voice = v;
+      u.rate = 1;
+      u.onend = next;
+      u.onerror = next;
+      window.speechSynthesis.speak(u);
+    };
+    next();
+  });
+}
+const MIC_DENIED = 'Microphone permission is blocked. In Chrome, tap the lock / tune icon in the address bar, open Site settings, set Microphone to Allow, then reload this page and tap the mic again. You can also keep typing.';
+function listenOnce() {
+  return new Promise((resolve) => {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceStatus('Voice input is not available in this browser. Please use Chrome, or type your message.', 'error');
+      return resolve('');
+    }
+    if (state.listening) return resolve('');
+    const start = (lang, retried) => {
+      const rec = new Recognition();
+      state.recognition = rec;
+      state.listening = true;
+      rec.lang = lang;
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.maxAlternatives = 1;
+      let finalText = '';
+      let settled = false;
+      const done = (text) => {
+        if (settled) return;
+        settled = true;
+        state.listening = false;
+        state.recognition = null;
+        const mic = $('#micBtn'); if (mic) mic.classList.remove('listening');
+        resolve(text || '');
+      };
+      const mic = $('#micBtn'); if (mic) mic.classList.add('listening');
+      setVoiceStatus('Listening… speak now.', 'listening');
+      rec.onresult = (event) => {
+        let interim = '';
+        for (const r of event.results) {
+          if (r.isFinal) finalText += r[0].transcript;
+          else interim += r[0].transcript;
+        }
+        $('#promptInput').value = (finalText + interim).trim();
+      };
+      rec.onerror = (event) => {
+        const err = event && event.error;
+        if (err === 'language-not-supported' && !retried) {
+          state.listening = false;
+          return start('en-US', true);
+        }
+        if (err === 'not-allowed' || err === 'service-not-allowed') {
+          setVoiceStatus(MIC_DENIED, 'error');
+          addMessage('assistant', escapeHtml(MIC_DENIED));
+          stopVoiceCall(false);
+        } else if (err === 'no-speech') {
+          setVoiceStatus(state.voiceCall ? 'I did not hear anything. Listening again…' : 'I did not hear anything. Tap the mic and try again.', state.voiceCall ? 'listening' : '');
+        } else if (err !== 'aborted') {
+          setVoiceStatus('Voice input stopped (' + (err || 'error') + '). Tap the mic to try again, or type your message.', 'error');
+        }
+        done(finalText.trim());
+      };
+      rec.onend = () => done(finalText.trim());
+      try { rec.start(); } catch { done(''); }
+    };
+    start(recognitionLang(), false);
+  });
+}
+async function micTap() {
+  if (state.listening) { try { state.recognition && state.recognition.abort(); } catch {} return; }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  const text = await listenOnce();
+  if (text) {
+    $('#promptInput').value = text;
+    await sendMessage(text);
+  }
+}
+function updateVoiceButtons() {
+  const t = $('#voiceToggleBtn');
+  if (t) { t.textContent = state.voiceOn ? '🔊 Voice On' : '🔇 Voice Off'; t.setAttribute('aria-pressed', String(state.voiceOn)); }
+  const c = $('#voiceCallBtn');
+  if (c) { c.textContent = state.voiceCall ? '📞 In Voice Call…' : '📞 Voice Call'; c.classList.toggle('active', state.voiceCall); }
+  const stop = $('#voiceStopBtn');
+  if (stop) stop.hidden = !state.voiceCall;
+}
+function stopVoiceCall(announce = true) {
+  const was = state.voiceCall;
+  state.voiceCall = false;
+  try { state.recognition && state.recognition.abort(); } catch {}
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  updateVoiceButtons();
+  if (was && announce) setVoiceStatus('Voice call ended. Tap Voice Call to start again, or type your message.');
+}
+async function startVoiceCall() {
+  if (state.voiceCall) return;
+  state.voiceOn = true;
+  localStorage.setItem('hugo-ai-voice-on', '1');
+  state.voiceCall = true;
+  updateVoiceButtons();
+  showView('chat');
+  setVoiceStatus('Voice call started. Listening… speak now.', 'listening');
+  let silentRounds = 0;
+  while (state.voiceCall) {
+    const text = await listenOnce();
+    if (!state.voiceCall) break;
+    if (!text) {
+      silentRounds += 1;
+      if (silentRounds >= 4) { setVoiceStatus('Voice call paused because nothing was heard. Tap Voice Call to start again.', 'error'); stopVoiceCall(false); break; }
+      continue;
+    }
+    silentRounds = 0;
+    if (/^(stop|band karo|call band|bye|goodbye|allah hafiz|khuda hafiz)[!. ]*$/i.test(text.trim())) {
+      addMessage('user', escapeHtml(text));
+      await speakText('Theek hai, call band kar raha hoon. Allah Hafiz!');
+      stopVoiceCall(false);
+      setVoiceStatus('Voice call ended. Tap Voice Call to start again.');
+      break;
+    }
+    $('#promptInput').value = text;
+    await sendMessage(text); // speaks the reply, then loop listens again
+  }
+  updateVoiceButtons();
+}
+
 async function sendPrompt(event) {
   event.preventDefault();
-  const input = $('#promptInput');
-  const message = input.value.trim();
+  const message = $('#promptInput').value.trim();
   if (!message) return;
+  await sendMessage(message);
+}
+
+async function sendMessage(rawMessage) {
+  const input = $('#promptInput');
+  const message = String(rawMessage || '').trim();
+  if (!message) return '';
   input.value = '';
+  let spokenReply = '';
   addRecent(message);
   addMessage('user', escapeHtml(message));
 
   if (state.mode === 'connect') {
     showView('connect');
     addMessage('assistant', 'Choose a service to connect. Connection is completed securely with that service.');
-    return;
+    spokenReply = 'Choose a service to connect.';
+    if (state.voiceOn || state.voiceCall) await speakText(spokenReply);
+    return spokenReply;
   }
 
   const waiting = addMessage('assistant', 'Hugo AI is working…');
@@ -434,37 +617,47 @@ async function sendPrompt(event) {
         await navigator.clipboard.writeText(JSON.stringify(data.pack, null, 2));
         copyButton.textContent = 'Copied';
       });
+      spokenReply = data.reply || 'Your video pack is ready.';
       state.library = [{ title: data.pack.title, kind: 'Video Pack' }, ...state.library].slice(0, 20);
       localStorage.setItem('hugo-ai-library', JSON.stringify(state.library));
       renderLibrary();
     } else if (data.type === 'titles') {
       waiting.innerHTML = `<p>${escapeHtml(data.reply)}</p><ol>${data.titles.map((title) => `<li>${escapeHtml(title)}</li>`).join('')}</ol><p>${data.hashtags.map(escapeHtml).join(' ')}</p>`;
+      spokenReply = (data.reply || 'Here are title options.') + ' ' + data.titles.join('. ');
     } else if (data.type === 'image-prompt') {
       waiting.innerHTML = `<p>${escapeHtml(data.reply)}</p><p>${escapeHtml(data.imagePrompt)}</p>`;
+      spokenReply = data.reply || 'Your image prompt is ready.';
       state.library = [{ title: message.slice(0, 60), kind: 'Image Prompt' }, ...state.library].slice(0, 20);
       localStorage.setItem('hugo-ai-library', JSON.stringify(state.library));
       renderLibrary();
     } else if (data.type === 'connect') {
       waiting.textContent = data.reply;
+      spokenReply = data.reply || '';
       showView('connect');
     } else {
       waiting.textContent = data.reply || 'Done.';
+      spokenReply = data.reply || 'Done.';
     }
   } catch {
     const data = state.mode === 'video' || state.mode === 'animation' ? localPack(message) : localReply(message);
     if (data.pack) {
       waiting.innerHTML = `<p>${escapeHtml(data.reply)}</p>${packHtml(data.pack)}`;
+      spokenReply = data.reply || 'Your video pack is ready.';
       state.library = [{ title: data.pack.title, kind: 'Video Pack' }, ...state.library].slice(0, 20);
       localStorage.setItem('hugo-ai-library', JSON.stringify(state.library));
       renderLibrary();
     } else if (data.type === 'titles') {
       waiting.innerHTML = `<p>${escapeHtml(data.reply)}</p><ol>${data.titles.map((t)=>`<li>${escapeHtml(t)}</li>`).join('')}</ol><p>${data.hashtags.map(escapeHtml).join(' ')}</p>`;
+      spokenReply = (data.reply || 'Here are title options.') + ' ' + data.titles.join('. ');
     } else if (data.type === 'image-prompt') {
       waiting.innerHTML = `<p>${escapeHtml(data.reply)}</p><p>${escapeHtml(data.imagePrompt)}</p>`;
+      spokenReply = data.reply || 'Your image prompt is ready.';
     } else if (data.type === 'connect') {
-      waiting.textContent = data.reply; showView('connect');
-    } else waiting.textContent = data.reply;
+      waiting.textContent = data.reply; spokenReply = data.reply || ''; showView('connect');
+    } else { waiting.textContent = data.reply; spokenReply = data.reply || ''; }
   }
+  if ((state.voiceOn || state.voiceCall) && spokenReply) await speakText(spokenReply);
+  return spokenReply;
 }
 
 function renderPackages() {
@@ -590,20 +783,21 @@ function init() {
       prompt('Copy this invite message:', text);
     }
   });
-  $('#micBtn').addEventListener('click', () => {
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Recognition) {
-      alert('Voice input is not available in this browser. Please type your idea.');
-      return;
-    }
-    const recognition = new Recognition();
-    recognition.lang = 'en-US';
-    recognition.onresult = (event) => {
-      $('#promptInput').value = event.results[0][0].transcript;
-    };
-    recognition.onerror = () => alert('Microphone permission is blocked. Allow microphone permission in Chrome site settings, then try again.');
-    recognition.start();
+  $('#micBtn').addEventListener('click', micTap);
+  $('#voiceToggleBtn').addEventListener('click', () => {
+    state.voiceOn = !state.voiceOn;
+    localStorage.setItem('hugo-ai-voice-on', state.voiceOn ? '1' : '0');
+    if (!state.voiceOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    updateVoiceButtons();
+    setVoiceStatus(state.voiceOn ? 'Voice reply is ON. Hugo AI will speak its replies.' : 'Voice reply is OFF. Replies will stay in text.');
   });
+  $('#voiceCallBtn').addEventListener('click', startVoiceCall);
+  $('#voiceStopBtn').addEventListener('click', () => stopVoiceCall(true));
+  const savedVoiceLang = localStorage.getItem('hugo-ai-voice-lang');
+  if (savedVoiceLang) $('#voiceLangSelect').value = savedVoiceLang;
+  $('#voiceLangSelect').addEventListener('change', (e) => localStorage.setItem('hugo-ai-voice-lang', e.target.value));
+  if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+  updateVoiceButtons();
   $('#createSpaceBtn').addEventListener('click', () => {
     const name = $('#spaceName').value.trim() || 'My Hugo Space';
     $('#spaceResult').innerHTML = `<p><strong>${escapeHtml(name)}</strong> is ready in this preview.</p>`;

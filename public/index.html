@@ -131,6 +131,20 @@
 
         <div class="messages" id="messages" aria-live="polite"></div>
 
+        <div class="voice-bar" aria-label="Voice controls">
+          <label class="voice-lang-label" for="voiceLangSelect">Voice language</label>
+          <select id="voiceLangSelect" aria-label="Voice language">
+            <option value="auto" selected>Auto (Urdu first)</option>
+            <option value="ur-PK">Urdu</option>
+            <option value="hi-IN">Hindi</option>
+            <option value="en-US">English</option>
+          </select>
+          <button type="button" class="voice-btn" id="voiceToggleBtn" aria-pressed="true">🔊 Voice On</button>
+          <button type="button" class="voice-btn voice-call-btn" id="voiceCallBtn">📞 Voice Call</button>
+          <button type="button" class="voice-btn voice-stop-btn" id="voiceStopBtn" hidden>⏹ Stop</button>
+          <span class="voice-status" id="voiceStatus" role="status" aria-live="polite">Voice ready. Tap the mic to speak, or start a Voice Call.</span>
+        </div>
+
         <form class="composer" id="composer">
           <button type="button" class="icon-btn" id="micBtn" aria-label="Voice input">🎙</button>
           <textarea id="promptInput" rows="2" placeholder="Write your idea..."></textarea>
