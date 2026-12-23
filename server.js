@@ -431,7 +431,24 @@ function brainReply(rawMessage, history) {
   }
 
   // --- Date & time ---
-  if (has(/\b(what time|current time|time kya|waqt kya|samay kya)\b/) || has(/(क्या समय|कितने बजे|کیا وقت|کتنے بجے)/)) {
+  if (has(/\b(what time|current time|time kya|kya time|waqt kya|samay kya)\b/) || has(/(क्या समय|कितने बजे|کیا وقت|کتنے بجے)/)) {
+    const zones = [
+      [/\b(usa|america|united states|washington|new york)\b/, 'USA (Washington/New York)', 'America/New_York'],
+      [/\b(chicago|texas)\b/, 'Chicago', 'America/Chicago'],
+      [/\b(denver|colorado)\b/, 'Denver', 'America/Denver'],
+      [/\b(los angeles|california)\b/, 'Los Angeles', 'America/Los_Angeles'],
+      [/\b(pakistan|islamabad|karachi|lahore)\b/, 'Pakistan', 'Asia/Karachi'],
+      [/\b(india|delhi|mumbai)\b/, 'India', 'Asia/Kolkata'],
+      [/\b(london|uk|england)\b/, 'London', 'Europe/London'],
+      [/\b(dubai|uae)\b/, 'Dubai', 'Asia/Dubai']
+    ];
+    for (const [re, place, tz] of zones) {
+      if (has(re)) {
+        const t = new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+        const d = new Date().toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+        return pmsg(L(lang, `Right now in ${place} it is ${t}, ${d}.`, `Abhi ${place} mein waqt hai ${t}, ${d}.`, `अभी ${place} में समय है ${t}, ${d}।`, `ابھی ${place} میں وقت ہے ${t}، ${d}۔`));
+      }
+    }
     const t = new Date().toLocaleTimeString(lang === 'ur' ? 'ur-PK' : lang === 'hi' ? 'hi-IN' : 'en-US', { hour: 'numeric', minute: '2-digit' });
     return msg(L(lang, `It\u2019s ${t} right now.`, `Abhi waqt hai ${t}.`, `अभी समय है ${t}।`, `ابھی وقت ہے ${t}۔`));
   }
