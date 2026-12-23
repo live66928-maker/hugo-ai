@@ -308,8 +308,8 @@ function brainReply(rawMessage, history) {
       has(/\b(video prompt|scene prompts|second by second)\b/)) {
     return { kind: 'video' };
   }
-  if (has(/\b(make|create|generate|draw|banao|banayein)\b.*\b(image|picture|photo|tasveer|drawing)\b/) ||
-      has(/\b(image prompt|tasveer banao)\b/) || has(/(تصویر)\s*(بناؤ|بنا دو|چاہیے)/) || has(/(तस्वीर|इमेज)\s*(बनाओ|बना दो|चाहिए)/)) {
+  if (has(/\b(image|picture|photo|tasveer|drawing|logo|thumbnail|poster)\b/) && has(/\b(make|create|generate|draw|banao|banayein|bana do|bana kar|de do|chahiye|dikhao|create karke|generate karke)\b/) ||
+      has(/\b(image prompt|tasveer banao)\b/) || has(/(تصویر|امیج|لوگو)/) && has(/(بناؤ|بنا دو|چاہیے|دے دو)/) || has(/(तस्वीर|इमेज|लोगो|थंबनेल)/) && has(/(बनाओ|बना दो|चाहिए|दे दो|बना कर)/)) {
     const topic = message.replace(/\b(make|create|generate|draw|image|picture|photo|tasveer|drawing|prompt|please|banao|banayein|ek|aik)\b/gi, ' ')
       .replace(/(تصویر|بناؤ|बनाओ|तस्वीर)/g, ' ').replace(/\s+/g, ' ').trim();
     return { kind: 'image', topic: topic || message,
@@ -724,7 +724,7 @@ function brainReply(rawMessage, history) {
 
 
 // ---- Free no-key model (Pollinations) + factual lookup (Wikipedia / DuckDuckGo) ----
-const SYSTEM_PROMPT = 'You are Hugo AI, a friendly helpful assistant like a real chatbot. Answer exactly what the user asked, directly and completely, in the SAME language and script the user used (English, Roman Urdu/Hindi, Urdu script, or Hindi script). A greeting or how-are-you gets a short natural reply only. Never offer titles, descriptions, hashtags, videos or packages unless the user explicitly asked. Never use filler like "I am thinking about your topic" or "I will explain step by step" without actually answering — always give the real answer now. Be warm and conversational.';
+const SYSTEM_PROMPT = 'You are Hugo AI, a friendly helpful assistant like a real chatbot. Answer exactly what the user asked, directly and completely, in the SAME language and script the user used (English, Roman Urdu/Hindi, Urdu script, or Hindi script). A greeting or how-are-you gets a short natural reply only. Never offer titles, descriptions, hashtags, videos or packages unless the user explicitly asked. Never use filler like "I am thinking about your topic" or "I will explain step by step" without actually answering — always give the real answer now. Be warm and conversational. You CAN create images: if user asks for an image, logo, thumbnail or picture, never say you are text-based or cannot create images.';
 function historyLines(history) {
   if (!Array.isArray(history)) return [];
   return history.filter(m => m && m.content && (m.role === 'user' || m.role === 'assistant'))
