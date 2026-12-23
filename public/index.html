@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hugo AI</title>
+  <meta name="description" content="Hugo AI - chat, video packs, images, animation and creative tools.">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Hugo AI sidebar">
+      <div class="brand-row">
+        <div class="logo" aria-hidden="true">H</div>
+        <div>
+          <div class="brand">Hugo AI</div>
+          <div class="brand-sub">Create with one prompt</div>
+        </div>
+        <button class="icon-btn close-sidebar" id="closeSidebar" aria-label="Close menu">×</button>
+      </div>
+
+      <div class="top-actions">
+        <button class="side-action" id="searchBtn">⌕ <span>Search</span></button>
+        <button class="side-action" id="newMainChatBtn">＋ <span>New Main Chat</span></button>
+        <button class="side-action" id="sideChatBtn">◐ <span>Side Chat</span></button>
+        <button class="side-action" id="inviteBtn">✉ <span>Invite</span></button>
+      </div>
+
+      <nav class="nav" id="mainNav" aria-label="Main">
+        <button data-view="chat" class="active">💬 <span>Chat</span></button>
+        <button data-view="research">🔎 <span>Research</span></button>
+        <button data-view="feed">📰 <span>Feed</span></button>
+        <button data-view="ideas">💡 <span>Ideas</span></button>
+        <button data-view="goals">◎ <span>Goals</span></button>
+        <button data-view="network">🌐 <span>Hugo Network</span></button>
+        <button data-view="library">▦ <span>Library</span></button>
+        <button data-view="space">✦ <span>Create a Space</span></button>
+        <button data-view="chrome">⬇ <span>Add to Chrome</span></button>
+        <button data-view="settings">⚙ <span>Settings</span></button>
+      </nav>
+
+      <div class="recent-head">Recent chats</div>
+      <div class="recent" id="recentChats"></div>
+
+      <div class="sidebar-foot">
+        <button class="token-pill" data-open-view="packages">◉ <span><strong>500</strong> Free Tokens</span></button>
+        <button class="owner-btn" data-open-view="owner">Owner Setup — Add API Keys</button>
+      </div>
+    </aside>
+
+    <div class="scrim" id="scrim"></div>
+
+    <main class="main">
+      <header class="header">
+        <button class="icon-btn menu-btn" id="openSidebar" aria-label="Open menu">☰</button>
+        <div class="header-title">
+          <strong>Hugo AI</strong>
+          <span id="viewSubtitle">Chat</span>
+        </div>
+        <div class="header-actions">
+          <label class="language-label" for="languageSelect">Language</label>
+          <select id="languageSelect" aria-label="Language">
+            <option selected>English</option><option>Urdu</option><option>Roman Urdu</option>
+            <option>Hindi</option><option>Arabic</option><option>Spanish</option>
+            <option>French</option><option>German</option><option>Turkish</option>
+          </select>
+          <button class="ghost-btn" data-open-view="packages">Packages</button>
+          <button class="ghost-btn" data-open-view="support">Support</button>
+          <div class="avatar" title="Guest">G</div>
+        </div>
+      </header>
+
+      <section class="view active" id="view-chat">
+        <div class="hero">
+          <div class="hero-logo">H</div>
+          <h1>Hugo AI</h1>
+          <p>Chat, make videos, create images and animation — all in one place.</p>
+        </div>
+
+        <div class="mode-row" id="modeRow" aria-label="Modes">
+          <button data-mode="chat" class="active">Chat</button>
+          <button data-mode="video">Make Video</button>
+          <button data-mode="image">Make Image</button>
+          <button data-mode="animation">Animation</button>
+          <button data-mode="connect">Connect</button>
+        </div>
+
+        <div class="controls card">
+          <div>
+            <label>Category</label>
+            <div class="chip-row" id="categoryRow">
+              <button data-category="film">Film Story</button>
+              <button data-category="kids">Kids</button>
+              <button data-category="cartoon3d" class="active">3D Cartoon</button>
+              <button data-category="music">Music Video</button>
+              <button data-category="funny">Funny Clip</button>
+            </div>
+          </div>
+          <div class="control-grid">
+            <label>Duration
+              <select id="durationSelect">
+                <option value="10">10 seconds</option>
+                <option value="30" selected>30 seconds</option>
+                <option value="60">1 minute</option>
+                <option value="120">2 minutes</option>
+                <option value="600">10 minutes</option>
+              </select>
+            </label>
+            <label>Style
+              <select id="styleSelect">
+                <option selected>3D Cartoon</option>
+                <option>Animated</option>
+                <option>Realistic</option>
+              </select>
+            </label>
+            <label>Size
+              <select id="sizeSelect">
+                <option selected>16:9</option>
+                <option>9:16</option>
+                <option>1:1</option>
+              </select>
+            </label>
+            <label>Dialogue
+              <select id="dialogueSelect">
+                <option selected>English Dialogue On</option>
+                <option>Dialogue Off</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="messages" id="messages" aria-live="polite"></div>
+
+        <form class="composer" id="composer">
+          <button type="button" class="icon-btn" id="micBtn" aria-label="Voice input">🎙</button>
+          <textarea id="promptInput" rows="2" placeholder="Write your idea..."></textarea>
+          <button type="submit" class="send-btn" aria-label="Send">➤</button>
+        </form>
+        <p class="hint">Try: “hi”, “Hugo finds a baby turtle, make a 30 second video”, or “give titles for snow adventure”.</p>
+      </section>
+
+      <section class="view" id="view-research"><div class="page card"><h2>Research</h2><p>Ask a question in Chat and Hugo AI will organise the answer with clear headings.</p><button class="primary-btn" data-open-view="chat">Start Research in Chat</button></div></section>
+      <section class="view" id="view-feed"><div class="page"><h2>Feed</h2><div class="grid"><article class="card"><h3>New Hugo Adventure Ideas</h3><p>Fresh story hooks for kids, family and funny short clips.</p></article><article class="card"><h3>Creator Tips</h3><p>Strong first 15 seconds, clear dialogue and full-colour thumbnails.</p></article></div></div></section>
+      <section class="view" id="view-ideas"><div class="page"><h2>Ideas</h2><div class="grid" id="ideaGrid"></div></div></section>
+      <section class="view" id="view-goals"><div class="page card"><h2>Goals</h2><p>Plan uploads, grow your channel and finish your next episode step by step.</p><ul><li>Wednesday upload</li><li>Sunday upload</li><li>One new story idea every week</li></ul></div></section>
+      <section class="view" id="view-network"><div class="page card"><h2>Hugo Network</h2><p>Share creations and discover ideas from other Hugo AI creators.</p><button class="primary-btn" id="networkPostBtn">Create a Post</button><div id="networkPosts"></div></div></section>
+      <section class="view" id="view-library"><div class="page"><h2>Library</h2><div class="grid" id="libraryGrid"><article class="card"><h3>Your creations</h3><p>Video packs and image prompts you create in this preview appear here.</p></article></div></div></section>
+      <section class="view" id="view-space"><div class="page card"><h2>Create a Space</h2><p>Build a small creative space for a story, channel, class or project.</p><input id="spaceName" placeholder="Space name"><button class="primary-btn" id="createSpaceBtn">Create Space</button><div id="spaceResult"></div></div></section>
+      <section class="view" id="view-chrome"><div class="page card"><h2>Add to Chrome</h2><ol><li>Open Hugo AI in Chrome.</li><li>Open the Chrome menu.</li><li>Choose <strong>Install</strong> or <strong>Add to Home Screen</strong>.</li><li>Hugo AI will open like an app.</li></ol></div></section>
+
+      <section class="view" id="view-connect">
+        <div class="page">
+          <h2>Connect</h2>
+          <p class="muted">Connected services are shown honestly. Nothing is marked connected until setup is complete.</p>
+          <div class="grid" id="connectGrid"></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-packages">
+        <div class="page">
+          <h2>Packages / Buy Tokens</h2>
+          <p class="muted">Free Basic includes 500 tokens on sign-up, once per device/network, plus weekly free tokens.</p>
+          <div class="packages" id="packagesGrid"></div>
+          <div class="card payment-card">
+            <h3>Payment Methods</h3>
+            <div class="payment-row"><span>Easypaisa</span><strong class="on">ON — Connected</strong></div>
+            <div class="payment-row"><span>Meezan Bank</span><strong class="on">ON — Connected</strong></div>
+            <div class="payment-row"><span>HBL</span><strong class="on">ON — Connected</strong></div>
+            <div class="payment-row"><span>International Card</span><strong class="pending">Gateway pending</strong></div>
+            <p class="muted">Manual payment is ON. Send payment to the selected account, then send the screenshot in Support for approval and tokens. Card payment opens only on the payment gateway's secure hosted page when the gateway is connected; Hugo AI never collects or stores card details.</p>
+            <button class="primary-btn" data-open-view="support">Send Payment Screenshot in Support</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-owner">
+        <div class="page">
+          <h2>Owner Setup</h2>
+          <p class="muted">Owner-only setup guide. Enter keys and account details only in the secure owner fields of the live website — never in chat.</p>
+          <div class="steps">
+            <article class="card"><h3>Step 1: Google Sign-In</h3><p>Add the Google Client ID for Continue with Google.</p></article>
+            <article class="card"><h3>Step 2: Video Rendering</h3><p>Connect the video render provider for real video generation.</p></article>
+            <article class="card"><h3>Step 3: Voice</h3><p>Connect ElevenLabs for voiceover and voice features.</p></article>
+            <article class="card"><h3>Step 4: Free Tokens</h3><p>Free Basic: 500 tokens once per device/network, plus 100 weekly free tokens.</p></article>
+            <article class="card"><h3>Step 5: Package Prices</h3><p>Standard $9.10, Pro $32.86, Premier $182.29, Ultra+ $545.29.</p></article>
+            <article class="card"><h3>Step 6: Card Gateway</h3><p><strong class="pending">Gateway pending.</strong> Connect Paddle or Lemon Squeezy for secure hosted card checkout.</p></article>
+            <article class="card"><h3>Step 7: Manual Payment Accounts</h3><p>Easypaisa, Meezan Bank and HBL are <strong class="on">ON — Connected</strong>.</p></article>
+            <article class="card"><h3>Step 8: Email Service</h3><p>Connect Resend for forgot-password PIN emails and verify the sending domain.</p></article>
+            <article class="card"><h3>Step 9: Support Contact</h3><p>Add the support email and WhatsApp shown to users.</p></article>
+            <article class="card"><h3>Step 10: Connect Services</h3><p>Google, Gmail, Drive, YouTube, ElevenLabs, Claude, ChatGPT, Veo 3, Kling, fal.ai and Blender.</p></article>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-support">
+        <div class="page">
+          <h2>Support</h2>
+          <div class="grid">
+            <article class="card"><h3>Payment help</h3><p>After Easypaisa, Meezan or HBL payment, send the screenshot and transaction ID. Tokens are added after owner approval.</p></article>
+            <article class="card"><h3>Video help</h3><p>Choose Make Video, pick category and duration, then write your idea in one prompt.</p></article>
+            <article class="card"><h3>Account help</h3><p>Use Google sign-in or email login. Forgot-password PIN arrives by email when the email service is connected.</p></article>
+          </div>
+          <form class="card support-form" id="supportForm">
+            <h3>Send a Support Ticket</h3>
+            <label>Category
+              <select id="supportCategory"><option>Package</option><option>Payment</option><option>Video</option><option>Account</option><option>Other</option></select>
+            </label>
+            <label>Transaction ID (optional)<input id="supportTxn" placeholder="Transaction ID"></label>
+            <label>Message<textarea id="supportMessage" rows="4" placeholder="Write your message..."></textarea></label>
+            <button class="primary-btn" type="submit">Save Ticket in Preview</button>
+            <p class="muted" id="supportResult"></p>
+          </form>
+        </div>
+      </section>
+
+      <section class="view" id="view-settings">
+        <div class="page">
+          <h2>Settings</h2>
+          <div class="grid">
+            <article class="card"><h3>Language</h3><p>Screen text is in English. Chat replies follow the language you write or speak.</p></article>
+            <article class="card"><h3>Packages</h3><p>View token packages and payment methods.</p><button class="primary-btn" data-open-view="packages">Open Packages</button></article>
+            <article class="card"><h3>Owner Setup</h3><p>Owner-only API, payment and support setup.</p><button class="primary-btn" data-open-view="owner">Open Owner Setup</button></article>
+            <article class="card"><h3>Support</h3><p>Get help with payment, video or account.</p><button class="primary-btn" data-open-view="support">Open Support</button></article>
+            <article class="card"><h3>Terms</h3><p>Use Hugo AI for lawful creative work. Generated content must respect other people's rights.</p></article>
+            <article class="card"><h3>Privacy</h3><p>Card details are never collected or stored by Hugo AI. Keys belong only in secure owner fields.</p></article>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
