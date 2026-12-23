@@ -37,7 +37,7 @@ function readJson(req) {
     let body = '';
     req.on('data', (chunk) => {
       body += chunk;
-      if (body.length > 1024 * 1024) {
+      if (body.length > 15 * 1024 * 1024) {
         reject(new Error('Request body too large'));
         req.destroy();
       }
@@ -799,7 +799,7 @@ function modelConfigured() {
     process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY);
 }
 
-async function geminiReply(message, history) {
+async function geminiReply(message, history, file) {
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY;
   if (!key) return null;
   const models = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] :
@@ -808,7 +808,15 @@ async function geminiReply(message, history) {
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }]
   }));
-  contents.push({ role: 'user', parts: [{ text: message }] });
+  const userParts = [{ text: message || 'Explain this file in detail.' }];
+  if (file && file.data) {
+    if (/^(image\/|application\/pdf|audio\/|video\/)/.test(file.type || '')) {
+      userParts.push({ inlineData: { mimeType: file.type, data: file.data } });
+    } else {
+      try { userParts[0].text += '\n\nFile: ' + (file.name||'') + '\n' + Buffer.from(file.data, 'base64').toString('utf8').slice(0, 60000); } catch {}
+    }
+  }
+  contents.push({ role: 'user', parts: userParts });
   for (const model of models) {
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
       encodeURIComponent(model) + ':generateContent';
@@ -834,11 +842,11 @@ async function geminiReply(message, history) {
   return null;
 }
 
-async function modelReply(message, history) {
+async function modelReply(message, history, file) {
   const openaiKey = process.env.OPENAI_API_KEY;
   const groqKey = process.env.GROQ_API_KEY;
   const key = openaiKey || groqKey;
-  if (!key) return geminiReply(message, history);
+  if (!key) return geminiReply(message, history, file);
   const url = openaiKey ? 'https://api.openai.com/v1/chat/completions' : 'https://api.groq.com/openai/v1/chat/completions';
   const model = openaiKey ? (process.env.OPENAI_MODEL || 'gpt-4o-mini') : (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile');
   const controller = new AbortController();
@@ -858,16 +866,21 @@ async function modelReply(message, history) {
         max_tokens: 700
       })
     });
-    if (!res.ok) return geminiReply(message, history);
+    if (!res.ok) return geminiReply(message, history, file);
     const data = await res.json();
     const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
     return text ? String(text).trim() : geminiReply(message, history);
-  } catch { return geminiReply(message, history); } finally { clearTimeout(timer); }
+  } catch { return geminiReply(message, history, file); } finally { clearTimeout(timer); }
 }
 
 async function chatResponse(body = {}) {
   const message = cleanText(body.message || body.prompt);
   const mode = cleanText(body.mode, 'chat').toLowerCase();
+  if (body.file && body.file.data) {
+    const ft = await geminiReply(message || 'Is file ko parh kar samjhao, is mein kya hai?', body.history, body.file);
+    if (ft) return { type: 'message', reply: ft, source: 'model-file' };
+    return { type: 'message', reply: 'File mil gayi lekin abhi parh nahi saka. Dobara try karein.', source: 'local' };
+  }
   if (mode === 'video' || mode === 'animation') {
     const pack = buildPack({ idea: message, durationSeconds: body.durationSeconds || body.duration || parseDurationSeconds(message, 30), category: body.category, style: body.style, size: body.size, dialogueLanguage: body.dialogueLanguage });
     return { type: 'pack', reply: `Your ${pack.durationSeconds}-second ${pack.category} pack is ready with ${pack.sceneCount} scene${pack.sceneCount === 1 ? '' : 's'}${pack.dialogueLanguageLabel && pack.dialogueLanguageLabel !== 'Off' ? ' with ' + pack.dialogueLanguageLabel + ' dialogue' : ''}.`, pack };
