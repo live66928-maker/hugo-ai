@@ -1,253 +1,548 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hugo AI</title>
-  <meta name="description" content="Hugo AI - chat, video packs, images, animation and creative tools.">
-  <link rel="stylesheet" href="/styles.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hugo AI - Your AI Assistant</title>
+<meta name="description" content="Hugo AI - chat, create images, video packs, animation and creative tools.">
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#212121;color:#fff;
+ font-family:Arial,sans-serif;height:100vh;
+ display:flex;overflow:hidden
+}
+.sidebar{
+ width:260px;background:#171717;padding:18px;
+ display:flex;flex-direction:column;gap:15px
+}
+.logo{font-size:25px;font-weight:bold;color:#10a37f}
+.new{
+ background:transparent;color:white;border:1px solid #555;
+ padding:13px;border-radius:9px;text-align:left;cursor:pointer
+}
+.history{overflow-y:auto;flex:1;min-height:60px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:block;width:100%;background:transparent;color:#ddd;border:0;padding:10px 12px;text-align:left;border-radius:8px;cursor:pointer;font-size:14px}
+.nav button:hover,.nav button.active{background:#333;color:#fff}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.top-actions button{background:transparent;color:#ddd;border:1px solid #555;padding:9px 12px;border-radius:9px;text-align:left;cursor:pointer;font-size:13px}
+.top-actions button:hover{background:#333}
+.history button{
+ display:block;width:100%;background:transparent;color:#ddd;
+ border:0;padding:12px;text-align:left;border-radius:8px;
+ cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.history button:hover,.new:hover{background:#333}
+.history .empty{color:#888;font-size:13px;padding:4px 12px}
+.main{
+ flex:1;display:flex;flex-direction:column;position:relative;
+ min-width:0
+}
+.top{
+ padding:18px 25px;border-bottom:1px solid #333;
+ font-size:20px;font-weight:bold
+}
+#chat{
+ flex:1;overflow-y:auto;padding:25px 15px 190px;
+ width:100%
+}
+.message{
+ max-width:800px;margin:15px auto;padding:16px;
+ line-height:1.7;border-radius:14px;
+ white-space:pre-wrap;overflow-wrap:anywhere
+}
+.user{background:#343434}
+.bot{background:#292929}
+.message img{max-width:100%;border-radius:12px;display:block;margin-top:10px}
+.bottom{
+ position:absolute;bottom:15px;left:50%;
+ transform:translateX(-50%);
+ width:90%;max-width:850px
+}
+.inputbox{
+ display:flex;align-items:center;gap:8px;
+ background:#303030;border:1px solid #555;
+ border-radius:18px;padding:10px
+}
+.inputbox input[type="text"]{
+ flex:1;min-width:0;background:transparent;
+ border:0;outline:0;color:white;padding:12px;
+ font-size:16px
+}
+.action{
+ background:#10a37f;color:white;border:0;
+ border-radius:12px;padding:12px;cursor:pointer
+}
+.action:disabled{opacity:.55;cursor:wait}
+.tools{
+ display:flex;gap:10px;margin-top:10px;
+ justify-content:center;flex-wrap:wrap
+}
+.tools button{
+ background:#333;color:white;border:1px solid #555;
+ border-radius:20px;padding:9px 14px;cursor:pointer
+}
+.tools button:hover{background:#3d3d3d}
+.tools button.active{border-color:#10a37f;color:#7ee8c7}
+#file{display:none}
+@media(max-width:600px){
+ .sidebar{width:85px;padding:8px}
+ .logo{font-size:15px}
+ .new{font-size:11px;padding:9px}
+ .history button{font-size:10px;padding:8px}
+ .nav button{font-size:10px;padding:7px 6px}
+ .top-actions button{font-size:10px;padding:7px}
+ .history .empty{font-size:10px;padding:4px}
+ .top{padding:15px;font-size:18px}
+ .message{font-size:14px}
+ .inputbox input[type="text"]{font-size:14px}
+ .tools button{font-size:12px;padding:8px 10px}
+}
+</style>
 </head>
+
 <body>
-  <div class="app">
-    <aside class="sidebar" id="sidebar" aria-label="Hugo AI sidebar">
-      <div class="brand-row">
-        <div class="logo" aria-hidden="true">H</div>
-        <div>
-          <div class="brand">Hugo AI</div>
-          <div class="brand-sub">Create with one prompt</div>
-        </div>
-        <button class="icon-btn close-sidebar" id="closeSidebar" aria-label="Close menu">×</button>
-      </div>
 
-      <div class="top-actions">
-        <button class="side-action" id="searchBtn">⌕ <span>Search</span></button>
-        <button class="side-action" id="newMainChatBtn">＋ <span>New Main Chat</span></button>
-        <button class="side-action" id="sideChatBtn">◐ <span>Side Chat</span></button>
-        <button class="side-action" id="inviteBtn">✉ <span>Invite</span></button>
-      </div>
+<aside class="sidebar">
+ <div class="logo">Hugo AI ✨</div>
+ <div class="top-actions">
+  <button type="button" onclick="searchChats()">🔍 Search</button>
+  <button type="button" onclick="newChat()">＋ New Main Chat</button>
+  <button type="button" onclick="sideChat()">Side Chat</button>
+  <button type="button" onclick="invite()">Invite</button>
+ </div>
+ <nav class="nav" id="mainNav">
+  <button type="button" data-section="Chat" class="active" onclick="showSection('Chat')">Chat</button>
+  <button type="button" data-section="Research" onclick="showSection('Research')">Research</button>
+  <button type="button" data-section="Feed" onclick="showSection('Feed')">Feed</button>
+  <button type="button" data-section="Ideas" onclick="showSection('Ideas')">Ideas</button>
+  <button type="button" data-section="Goals" onclick="showSection('Goals')">Goals</button>
+  <button type="button" data-section="Hugo Network" onclick="showSection('Hugo Network')">Hugo Network</button>
+  <button type="button" data-section="Library" onclick="showSection('Library')">Library</button>
+  <button type="button" data-section="Create a Space" onclick="showSection('Create a Space')">Create a Space</button>
+  <button type="button" data-section="Add to Chrome" onclick="showSection('Add to Chrome')">Add to Chrome</button>
+  <button type="button" data-section="Settings" onclick="showSection('Settings')">Settings</button>
+ </nav>
+ <b>Chat History</b>
+ <div class="history" id="history"></div>
+</aside>
 
-      <nav class="nav" id="mainNav" aria-label="Main">
-        <button data-view="chat" class="active">💬 <span>Chat</span></button>
-        <button data-view="research">🔎 <span>Research</span></button>
-        <button data-view="feed">📰 <span>Feed</span></button>
-        <button data-view="ideas">💡 <span>Ideas</span></button>
-        <button data-view="goals">◎ <span>Goals</span></button>
-        <button data-view="network">🌐 <span>Hugo Network</span></button>
-        <button data-view="library">▦ <span>Library</span></button>
-        <button data-view="space">✦ <span>Create a Space</span></button>
-        <button data-view="chrome">⬇ <span>Add to Chrome</span></button>
-        <button data-view="settings">⚙ <span>Settings</span></button>
-      </nav>
+<main class="main">
+ <div class="top" id="topTitle">Hugo AI Assistant</div>
 
-      <div class="recent-head">Recent chats</div>
-      <div class="recent" id="recentChats"></div>
+ <div id="chat" aria-live="polite">
+  <div class="message bot">Hello! 👋 Welcome to Hugo AI.
 
-      <div class="sidebar-foot">
-        <button class="token-pill" data-open-view="packages">◉ <span><strong>500</strong> Free Tokens</span></button>
-        <button class="owner-btn" data-open-view="owner">Owner Setup — Add API Keys</button>
-      </div>
-    </aside>
+Ask me anything. I can help you with questions, writing, education, coding and more!</div>
+ </div>
 
-    <div class="scrim" id="scrim"></div>
-
-    <main class="main">
-      <header class="header">
-        <button class="icon-btn menu-btn" id="openSidebar" aria-label="Open menu">☰</button>
-        <div class="header-title">
-          <strong>Hugo AI</strong>
-          <span id="viewSubtitle">Chat</span>
-        </div>
-        <div class="header-actions">
-          <label class="language-label" for="languageSelect">Language</label>
-          <select id="languageSelect" aria-label="Language">
-            <option selected>English</option><option>Urdu</option><option>Roman Urdu</option>
-            <option>Hindi</option><option>Arabic</option><option>Spanish</option>
-            <option>French</option><option>German</option><option>Turkish</option>
-          </select>
-          <button class="ghost-btn" data-open-view="packages">Packages</button>
-          <button class="ghost-btn" data-open-view="support">Support</button>
-          <div class="avatar" title="Guest">G</div>
-        </div>
-      </header>
-
-      <section class="view active" id="view-chat">
-        <div class="hero">
-          <div class="hero-logo">H</div>
-          <h1>Hugo AI</h1>
-          <p>Chat, make videos, create images and animation — all in one place.</p>
-        </div>
-
-        <div class="mode-row" id="modeRow" aria-label="Modes">
-          <button data-mode="chat" class="active">Chat</button>
-          <button data-mode="video">Make Video</button>
-          <button data-mode="image">Make Image</button>
-          <button data-mode="animation">Animation</button>
-          <button data-mode="connect">Connect</button>
-        </div>
-
-        <div class="controls card">
-          <div>
-            <label>Category</label>
-            <div class="chip-row" id="categoryRow">
-              <button data-category="film">Film Story</button>
-              <button data-category="kids">Kids</button>
-              <button data-category="cartoon3d" class="active">3D Cartoon</button>
-              <button data-category="music">Music Video</button>
-              <button data-category="funny">Funny Clip</button>
-            </div>
-          </div>
-          <div class="control-grid">
-            <label>Duration
-              <select id="durationSelect">
-                <option value="10">10 seconds</option>
-                <option value="30" selected>30 seconds</option>
-                <option value="60">1 minute</option>
-                <option value="120">2 minutes</option>
-                <option value="600">10 minutes</option>
-              </select>
-            </label>
-            <label>Style
-              <select id="styleSelect">
-                <option selected>3D Cartoon</option>
-                <option>Animated</option>
-                <option>Realistic</option>
-              </select>
-            </label>
-            <label>Size
-              <select id="sizeSelect">
-                <option selected>16:9</option>
-                <option>9:16</option>
-                <option>1:1</option>
-              </select>
-            </label>
-            <label>Dialogue Language
-              <select id="dialogueLangSelect" aria-label="Dialogue language">
-                <option value="en" selected>English</option>
-                <option value="hi">Hindi</option>
-                <option value="ur">Urdu</option>
-                <option value="fr">French</option>
-                <option value="es">Spanish</option>
-                <option value="ar">Arabic</option>
-                <option value="roman-urdu">Roman Urdu</option>
-                <option value="off">Dialogue Off</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        <div class="messages" id="messages" aria-live="polite"></div>
-
-        <div class="voice-bar" aria-label="Voice controls">
-          <label class="voice-lang-label" for="voiceLangSelect">Voice language</label>
-          <select id="voiceLangSelect" aria-label="Voice language">
-            <option value="auto" selected>Auto (Urdu first)</option>
-            <option value="ur-PK">Urdu</option>
-            <option value="hi-IN">Hindi</option>
-            <option value="en-US">English</option>
-          </select>
-          <button type="button" class="voice-btn" id="voiceToggleBtn" aria-pressed="true">🔊 Voice On</button>
-          <button type="button" class="voice-btn voice-call-btn" id="voiceCallBtn">📞 Voice Call</button>
-          <button type="button" class="voice-btn voice-stop-btn" id="voiceStopBtn" hidden>⏹ Stop</button>
-          <span class="voice-status" id="voiceStatus" role="status" aria-live="polite">Voice ready. Tap the mic to speak, or start a Voice Call.</span>
-        </div>
-
-        <form class="composer" id="composer">
-          <button type="button" class="icon-btn" id="micBtn" aria-label="Voice input">🎙</button>
-          <textarea id="promptInput" rows="2" placeholder="Write your idea..."></textarea>
-          <button type="submit" class="send-btn" aria-label="Send">➤</button>
-        </form>
-        <p class="hint">Try: “hi”, “Hugo finds a baby turtle, make a 30 second video”, or “give titles for snow adventure”.</p>
-      </section>
-
-      <section class="view" id="view-research"><div class="page card"><h2>Research</h2><p>Ask a question in Chat and Hugo AI will organise the answer with clear headings.</p><button class="primary-btn" data-open-view="chat">Start Research in Chat</button></div></section>
-      <section class="view" id="view-feed"><div class="page"><h2>Feed</h2><div class="grid"><article class="card"><h3>New Hugo Adventure Ideas</h3><p>Fresh story hooks for kids, family and funny short clips.</p></article><article class="card"><h3>Creator Tips</h3><p>Strong first 15 seconds, clear dialogue and full-colour thumbnails.</p></article></div></div></section>
-      <section class="view" id="view-ideas"><div class="page"><h2>Ideas</h2><div class="grid" id="ideaGrid"></div></div></section>
-      <section class="view" id="view-goals"><div class="page card"><h2>Goals</h2><p>Plan uploads, grow your channel and finish your next episode step by step.</p><ul><li>Wednesday upload</li><li>Sunday upload</li><li>One new story idea every week</li></ul></div></section>
-      <section class="view" id="view-network"><div class="page card"><h2>Hugo Network</h2><p>Share creations and discover ideas from other Hugo AI creators.</p><button class="primary-btn" id="networkPostBtn">Create a Post</button><div id="networkPosts"></div></div></section>
-      <section class="view" id="view-library"><div class="page"><h2>Library</h2><div class="grid" id="libraryGrid"><article class="card"><h3>Your creations</h3><p>Video packs and image prompts you create in this preview appear here.</p></article></div></div></section>
-      <section class="view" id="view-space"><div class="page card"><h2>Create a Space</h2><p>Build a small creative space for a story, channel, class or project.</p><input id="spaceName" placeholder="Space name"><button class="primary-btn" id="createSpaceBtn">Create Space</button><div id="spaceResult"></div></div></section>
-      <section class="view" id="view-chrome"><div class="page card"><h2>Add to Chrome</h2><ol><li>Open Hugo AI in Chrome.</li><li>Open the Chrome menu.</li><li>Choose <strong>Install</strong> or <strong>Add to Home Screen</strong>.</li><li>Hugo AI will open like an app.</li></ol></div></section>
-
-      <section class="view" id="view-connect">
-        <div class="page">
-          <h2>Connect</h2>
-          <p class="muted">Connected services are shown honestly. Nothing is marked connected until setup is complete.</p>
-          <div class="grid" id="connectGrid"></div>
-        </div>
-      </section>
-
-      <section class="view" id="view-packages">
-        <div class="page">
-          <h2>Packages / Buy Tokens</h2>
-          <p class="muted">Free Basic includes 500 tokens on sign-up, once per device/network, plus weekly free tokens.</p>
-          <div class="packages" id="packagesGrid"></div>
-          <div class="card payment-card">
-            <h3>Payment Methods</h3>
-            <div class="payment-row"><span>Easypaisa</span><strong class="on">ON — Connected</strong></div>
-            <div class="payment-row"><span>Meezan Bank</span><strong class="on">ON — Connected</strong></div>
-            <div class="payment-row"><span>HBL</span><strong class="on">ON — Connected</strong></div>
-            <div class="payment-row"><span>International Card</span><strong class="pending">Gateway pending</strong></div>
-            <p class="muted">Manual payment is ON. Send payment to the selected account, then send the screenshot in Support for approval and tokens. Card payment opens only on the payment gateway's secure hosted page when the gateway is connected; Hugo AI never collects or stores card details.</p>
-            <button class="primary-btn" data-open-view="support">Send Payment Screenshot in Support</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="view" id="view-owner">
-        <div class="page">
-          <h2>Owner Setup</h2>
-          <p class="muted">Owner-only setup guide. Enter keys and account details only in the secure owner fields of the live website — never in chat.</p>
-          <div class="steps">
-            <article class="card"><h3>Step 1: Google Sign-In</h3><p>Add the Google Client ID for Continue with Google.</p></article>
-            <article class="card"><h3>Step 2: Video Rendering</h3><p>Connect the video render provider for real video generation.</p></article>
-            <article class="card"><h3>Step 3: Voice</h3><p>Connect ElevenLabs for voiceover and voice features.</p></article>
-            <article class="card"><h3>Step 4: Free Tokens</h3><p>Free Basic: 500 tokens once per device/network, plus 100 weekly free tokens.</p></article>
-            <article class="card"><h3>Step 5: Package Prices</h3><p>Standard $9.10, Pro $32.86, Premier $182.29, Ultra+ $545.29.</p></article>
-            <article class="card"><h3>Step 6: Card Gateway</h3><p><strong class="pending">Gateway pending.</strong> Connect Paddle or Lemon Squeezy for secure hosted card checkout.</p></article>
-            <article class="card"><h3>Step 7: Manual Payment Accounts</h3><p>Easypaisa, Meezan Bank and HBL are <strong class="on">ON — Connected</strong>.</p></article>
-            <article class="card"><h3>Step 8: Email Service</h3><p>Connect Resend for forgot-password PIN emails and verify the sending domain.</p></article>
-            <article class="card"><h3>Step 9: Support Contact</h3><p>Add the support email and WhatsApp shown to users.</p></article>
-            <article class="card"><h3>Step 10: Connect Services</h3><p>Google, Gmail, Drive, YouTube, ElevenLabs, Claude, ChatGPT, Veo 3, Kling, fal.ai and Blender.</p></article>
-          </div>
-        </div>
-      </section>
-
-      <section class="view" id="view-support">
-        <div class="page">
-          <h2>Support</h2>
-          <div class="grid">
-            <article class="card"><h3>Payment help</h3><p>After Easypaisa, Meezan or HBL payment, send the screenshot and transaction ID. Tokens are added after owner approval.</p></article>
-            <article class="card"><h3>Video help</h3><p>Choose Make Video, pick category and duration, then write your idea in one prompt.</p></article>
-            <article class="card"><h3>Account help</h3><p>Use Google sign-in or email login. Forgot-password PIN arrives by email when the email service is connected.</p></article>
-          </div>
-          <form class="card support-form" id="supportForm">
-            <h3>Send a Support Ticket</h3>
-            <label>Category
-              <select id="supportCategory"><option>Package</option><option>Payment</option><option>Video</option><option>Account</option><option>Other</option></select>
-            </label>
-            <label>Transaction ID (optional)<input id="supportTxn" placeholder="Transaction ID"></label>
-            <label>Message<textarea id="supportMessage" rows="4" placeholder="Write your message..."></textarea></label>
-            <button class="primary-btn" type="submit">Save Ticket in Preview</button>
-            <p class="muted" id="supportResult"></p>
-          </form>
-        </div>
-      </section>
-
-      <section class="view" id="view-settings">
-        <div class="page">
-          <h2>Settings</h2>
-          <div class="grid">
-            <article class="card"><h3>Language</h3><p>Screen text is in English. Chat replies follow the language you write or speak.</p></article>
-            <article class="card"><h3>Packages</h3><p>View token packages and payment methods.</p><button class="primary-btn" data-open-view="packages">Open Packages</button></article>
-            <article class="card"><h3>Owner Setup</h3><p>Owner-only API, payment and support setup.</p><button class="primary-btn" data-open-view="owner">Open Owner Setup</button></article>
-            <article class="card"><h3>Support</h3><p>Get help with payment, video or account.</p><button class="primary-btn" data-open-view="support">Open Support</button></article>
-            <article class="card"><h3>Terms</h3><p>Use Hugo AI for lawful creative work. Generated content must respect other people's rights.</p></article>
-            <article class="card"><h3>Privacy</h3><p>Card details are never collected or stored by Hugo AI. Keys belong only in secure owner fields.</p></article>
-          </div>
-        </div>
-      </section>
-    </main>
+ <div class="bottom">
+  <div class="inputbox">
+   <label for="file" class="action" title="Upload file">＋</label>
+   <input type="file" id="file">
+   <input type="text" id="question" placeholder="Message Hugo AI..." autocomplete="off"
+    onkeydown="if(event.key==='Enter')sendMessage()">
+   <button class="action" id="sendBtn" type="button" onclick="sendMessage()" aria-label="Send">↑</button>
   </div>
-  <script src="/app.js"></script>
+
+  <div class="tools">
+   <button type="button" id="imageBtn" onclick="imageMode()">🎨 Create Image</button>
+   <button type="button" onclick="document.getElementById('file').click()">📎 Upload File</button>
+   <button type="button" id="micBtn" onclick="startMic()">🎙 Mic</button>
+   <button type="button" id="voiceCallBtn" onclick="toggleVoiceCall()">📞 Voice Call</button>
+  </div>
+ </div>
+</main>
+
+<script>
+let chats = [];
+let current = [];
+let currentId = null;
+let mode = 'chat';
+let sending = false;
+let recognition = null;
+let voiceCallActive = false;
+let voiceBusy = false;
+
+const WELCOME = 'Hello! 👋 Welcome to Hugo AI.\n\nAsk me anything. I can help you with questions, writing, education, coding and more!';
+
+function addMessage(text, type) {
+  const chat = document.getElementById('chat');
+  const div = document.createElement('div');
+  div.className = 'message ' + type;
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+function saveChat() {
+  if (!current.length) return;
+  if (!currentId) currentId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const title = (current.find(m => m.role === 'user')?.content || 'New Chat').slice(0, 40);
+  const existing = chats.findIndex(c => c.id === currentId);
+  const entry = { id: currentId, title, messages: current };
+  if (existing >= 0) chats[existing] = entry;
+  else chats.unshift(entry);
+  chats = chats.slice(0, 50);
+  try { localStorage.setItem('hugoChats', JSON.stringify(chats)); } catch (e) {}
+  refreshHistory();
+}
+
+function refreshHistory() {
+  const history = document.getElementById('history');
+  history.innerHTML = '';
+  if (!chats.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'No chats yet';
+    history.appendChild(empty);
+    return;
+  }
+  chats.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = c.title || 'New Chat';
+    b.title = c.title || 'New Chat';
+    b.onclick = () => openChat(i);
+    history.appendChild(b);
+  });
+}
+
+function resetMode() {
+  mode = 'chat';
+  document.getElementById('imageBtn').classList.remove('active');
+  document.getElementById('question').placeholder = 'Message Hugo AI...';
+}
+
+const SECTIONS = {
+  'Research': 'Research\n\nAsk Hugo AI to research any topic. Type your question below and Hugo AI will answer in your language.',
+  'Feed': 'Feed\n\nYour Hugo AI feed will appear here.',
+  'Ideas': 'Ideas\n\nVideo and story ideas: Hugo and the Lost Baby Turtle, Hugo and the Snow Holiday, The Flying Umbrella Rescue. Ask in chat for more ideas.',
+  'Goals': 'Goals\n\nYour goals will appear here. Tell Hugo AI your goal in chat to get started.',
+  'Hugo Network': 'Hugo Network\n\nConnect with other Hugo AI users here.',
+  'Library': 'Library\n\nYour saved chats, video packs and images will appear here. Chat history is in the sidebar.',
+  'Create a Space': 'Create a Space\n\nCreate your own Hugo AI space for a project. Type the space name in chat.',
+  'Add to Chrome': 'Add to Chrome\n\nOpen this website in Chrome, tap the menu, then Install / Add to Home Screen to use Hugo AI like an app.',
+  'Settings': 'Settings\n\nVoice, language and account settings. Use the Mic and Voice Call buttons below the chat.'
+};
+let savedChatHtml = null;
+function showSection(name) {
+  document.querySelectorAll('#mainNav button').forEach(b => b.classList.toggle('active', b.dataset.section === name));
+  const chat = document.getElementById('chat');
+  if (name === 'Chat') {
+    document.getElementById('topTitle').textContent = 'Hugo AI Assistant';
+    if (savedChatHtml !== null) { chat.innerHTML = savedChatHtml; savedChatHtml = null; }
+    chat.scrollTop = chat.scrollHeight;
+    document.getElementById('question').focus();
+    return;
+  }
+  if (savedChatHtml === null) savedChatHtml = chat.innerHTML;
+  document.getElementById('topTitle').textContent = name;
+  chat.innerHTML = '';
+  addMessage(SECTIONS[name] || name, 'bot');
+}
+function searchChats() {
+  const q = prompt('Search recent chats');
+  if (!q) return;
+  const found = chats.find(c => (c.title || '').toLowerCase().includes(q.toLowerCase()));
+  if (found) openChat(chats.indexOf(found));
+  else alert('No matching recent chat found.');
+}
+function sideChat() { newChat(); addMessage('Side chat started. Write your idea.', 'bot'); }
+async function invite() {
+  const text = 'Try Hugo AI: ' + window.location.href;
+  try { await navigator.clipboard.writeText(text); alert('Invite message copied.'); }
+  catch (e) { prompt('Copy this invite message:', text); }
+}
+function newChat() {
+  stopVoiceCall(false);
+  savedChatHtml = null;
+  document.querySelectorAll('#mainNav button').forEach(b => b.classList.toggle('active', b.dataset.section === 'Chat'));
+  document.getElementById('topTitle').textContent = 'Hugo AI Assistant';
+  current = [];
+  currentId = null;
+  resetMode();
+  document.getElementById('chat').innerHTML = '';
+  addMessage(WELCOME, 'bot');
+  refreshHistory();
+  document.getElementById('question').focus();
+}
+
+function openChat(i) {
+  stopVoiceCall(false);
+  const chatData = chats[i];
+  if (!chatData) return;
+  current = Array.isArray(chatData.messages) ? chatData.messages.slice() : [];
+  currentId = chatData.id || null;
+  resetMode();
+  const chat = document.getElementById('chat');
+  chat.innerHTML = '';
+  if (!current.length) addMessage(WELCOME, 'bot');
+  current.forEach(m => addMessage(m.content, m.role === 'user' ? 'user' : 'bot'));
+}
+
+function imageMode() {
+  const input = document.getElementById('question');
+  if (mode === 'image') {
+    resetMode();
+  } else {
+    mode = 'image';
+    document.getElementById('imageBtn').classList.add('active');
+    input.placeholder = 'Describe the image you want to create...';
+  }
+  input.focus();
+}
+
+function formatPack(pack) {
+  if (!pack) return '';
+  const lines = [];
+  lines.push(pack.title || 'Video Pack');
+  const meta = [];
+  if (pack.durationSeconds) meta.push(pack.durationSeconds + ' seconds');
+  if (pack.category) meta.push(pack.category);
+  if (pack.style) meta.push(pack.style);
+  if (pack.size) meta.push(pack.size);
+  if (pack.sceneCount) meta.push(pack.sceneCount + (pack.sceneCount === 1 ? ' scene' : ' scenes'));
+  if (pack.dialogueLanguageLabel) meta.push('Dialogue: ' + pack.dialogueLanguageLabel);
+  if (meta.length) lines.push(meta.join(' · '));
+  (pack.scenes || []).forEach(scene => {
+    lines.push('');
+    lines.push('Scene ' + scene.scene + (scene.time ? ' · ' + scene.time : ''));
+    if (scene.imagePrompt) lines.push('Image prompt: ' + scene.imagePrompt);
+    if (scene.videoPrompt) lines.push('Video prompt: ' + scene.videoPrompt);
+    if (scene.dialogue) lines.push('Dialogue: “' + scene.dialogue + '”');
+    if (scene.voiceDirection) lines.push('Voice: ' + scene.voiceDirection);
+    if (scene.music) lines.push('Music: ' + scene.music);
+    if (scene.camera) lines.push('Camera: ' + scene.camera);
+  });
+  return lines.join('\n');
+}
+
+function formatResponse(data) {
+  if (!data) return 'No answer received.';
+  const parts = [];
+  if (data.reply) parts.push(data.reply);
+  if (Array.isArray(data.titles) && data.titles.length) {
+    parts.push(data.titles.map((t, i) => (i + 1) + '. ' + t).join('\n'));
+  }
+  if (Array.isArray(data.hashtags) && data.hashtags.length) {
+    parts.push(data.hashtags.join(' '));
+  }
+  if (data.imagePrompt) parts.push('Image prompt:\n' + data.imagePrompt);
+  if (data.pack) parts.push(formatPack(data.pack));
+  if (!parts.length && data.image_url) parts.push('Your image is ready.');
+  return parts.join('\n\n') || 'No answer received.';
+}
+
+async function sendMessage(textOverride, options) {
+  options = options || {};
+  if (sending) return '';
+  const input = document.getElementById('question');
+  const question = String(textOverride != null ? textOverride : input.value).trim();
+  if (!question) return '';
+
+  const sendMode = mode;
+  addMessage(question, 'user');
+  current.push({ role: 'user', content: question });
+  input.value = '';
+  if (sendMode === 'image') resetMode();
+  saveChat();
+
+  const loading = addMessage(sendMode === 'image' ? 'Creating your image...' : 'Thinking...', 'bot');
+  sending = true;
+  document.getElementById('sendBtn').disabled = true;
+
+  let spoken = '';
+  try {
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: question, mode: sendMode })
+    });
+    if (!response.ok) throw new Error('Connection failed');
+    const data = await response.json();
+    const text = formatResponse(data);
+    loading.textContent = text;
+    if (data.image_url) {
+      const img = document.createElement('img');
+      img.src = data.image_url;
+      img.alt = 'Generated image';
+      loading.appendChild(img);
+    }
+    current.push({ role: 'assistant', content: text });
+    spoken = data.reply || text;
+    if (data.pack && data.reply) spoken = data.reply;
+  } catch (e) {
+    loading.textContent = 'AI backend is not connected yet. Please configure your API.';
+    current.push({ role: 'assistant', content: loading.textContent });
+    spoken = loading.textContent;
+  } finally {
+    sending = false;
+    document.getElementById('sendBtn').disabled = false;
+    saveChat();
+    const chat = document.getElementById('chat');
+    chat.scrollTop = chat.scrollHeight;
+  }
+  return spoken;
+}
+
+function speechLangFor(text) {
+  if (/[\u0600-\u06FF]/.test(text)) return 'ur-PK';
+  if (/[\u0900-\u097F]/.test(text)) return 'hi-IN';
+  if (/\b(kaise|kya|mera|meri|mujhe|aap|tum|shukriya|theek|batao|chahiye)\b/i.test(text)) return 'hi-IN';
+  return 'en-US';
+}
+
+function speak(text) {
+  return new Promise(resolve => {
+    if (!text || !('speechSynthesis' in window)) return resolve();
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(String(text).slice(0, 900));
+    utterance.lang = speechLangFor(text);
+    const voice = window.speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith(utterance.lang.slice(0, 2)));
+    if (voice) utterance.voice = voice;
+    utterance.onend = resolve;
+    utterance.onerror = resolve;
+    window.speechSynthesis.speak(utterance);
+  });
+}
+
+function makeRecognition() {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) return null;
+  const rec = new Recognition();
+  rec.lang = 'ur-PK';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  return rec;
+}
+
+function micErrorMessage(error) {
+  if (error === 'not-allowed' || error === 'service-not-allowed') {
+    return 'Microphone permission is blocked. Tap the lock icon in Chrome, open Site settings, set Microphone to Allow, then reload this page.';
+  }
+  if (error === 'no-speech') return 'I did not hear anything. Please tap Mic and speak again.';
+  return 'Voice input is not available right now. Please type your message.';
+}
+
+function startMic() {
+  if (voiceCallActive) return;
+  const rec = makeRecognition();
+  if (!rec) {
+    addMessage('Voice input is not supported in this browser. Please use Chrome and type your message.', 'bot');
+    return;
+  }
+  const btn = document.getElementById('micBtn');
+  btn.classList.add('active');
+  btn.textContent = '🎙 Listening...';
+  rec.onresult = async event => {
+    const text = event.results[0][0].transcript.trim();
+    if (text) {
+      const reply = await sendMessage(text);
+      if (reply) speak(reply);
+    }
+  };
+  rec.onerror = event => addMessage(micErrorMessage(event.error), 'bot');
+  rec.onend = () => {
+    btn.classList.remove('active');
+    btn.textContent = '🎙 Mic';
+    recognition = null;
+  };
+  recognition = rec;
+  try { rec.start(); } catch (e) { rec.onend(); }
+}
+
+function setVoiceCallButton() {
+  const btn = document.getElementById('voiceCallBtn');
+  btn.textContent = voiceCallActive ? '⏹ Stop Voice Call' : '📞 Voice Call';
+  btn.classList.toggle('active', voiceCallActive);
+}
+
+function stopVoiceCall(announce) {
+  if (!voiceCallActive && !recognition) return;
+  voiceCallActive = false;
+  voiceBusy = false;
+  if (recognition) {
+    try { recognition.stop(); } catch (e) {}
+    recognition = null;
+  }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  setVoiceCallButton();
+  if (announce) addMessage('Voice call ended.', 'bot');
+}
+
+function listenForVoiceCall() {
+  if (!voiceCallActive || voiceBusy) return;
+  const rec = makeRecognition();
+  if (!rec) {
+    addMessage('Voice call is not supported in this browser. Please use Chrome.', 'bot');
+    stopVoiceCall(false);
+    return;
+  }
+  recognition = rec;
+  rec.onresult = async event => {
+    const text = event.results[0][0].transcript.trim();
+    if (!text) return;
+    if (/^(stop|band karo|bye|allah hafiz|khuda hafiz)$/i.test(text)) {
+      stopVoiceCall(true);
+      return;
+    }
+    voiceBusy = true;
+    const reply = await sendMessage(text);
+    if (voiceCallActive && reply) await speak(reply);
+    voiceBusy = false;
+    if (voiceCallActive) listenForVoiceCall();
+  };
+  rec.onerror = event => {
+    if (!voiceCallActive) return;
+    if (event.error === 'no-speech' || event.error === 'aborted') {
+      setTimeout(listenForVoiceCall, 400);
+      return;
+    }
+    addMessage(micErrorMessage(event.error), 'bot');
+    stopVoiceCall(false);
+  };
+  rec.onend = () => {
+    if (recognition === rec) recognition = null;
+  };
+  try { rec.start(); } catch (e) { setTimeout(listenForVoiceCall, 400); }
+}
+
+function toggleVoiceCall() {
+  if (voiceCallActive) {
+    stopVoiceCall(true);
+    return;
+  }
+  if (!makeRecognition()) {
+    addMessage('Voice call is not supported in this browser. Please use Chrome.', 'bot');
+    return;
+  }
+  voiceCallActive = true;
+  setVoiceCallButton();
+  addMessage('Voice call started. Speak now — say “stop” to end.', 'bot');
+  listenForVoiceCall();
+}
+
+document.getElementById('file').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (f) {
+    const text = 'Selected file: ' + f.name + ' (File processing requires backend support.)';
+    addMessage(text, 'user');
+    current.push({ role: 'user', content: text });
+    saveChat();
+  }
+  e.target.value = '';
+});
+
+try {
+  chats = JSON.parse(localStorage.getItem('hugoChats') || '[]');
+  if (!Array.isArray(chats)) chats = [];
+} catch (e) { chats = []; }
+refreshHistory();
+</script>
+
 </body>
 </html>
