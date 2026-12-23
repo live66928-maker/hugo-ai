@@ -777,11 +777,47 @@ async function duckReply(message) {
   } catch { return null; }
 }
 
+function modelConfigured() {
+  return Boolean(process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY ||
+    process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY);
+}
+
+async function geminiReply(message, history) {
+  const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY;
+  if (!key) return null;
+  const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+    encodeURIComponent(model) + ':generateContent';
+  const contents = historyLines(history).map(m => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: m.content }]
+  }));
+  contents.push({ role: 'user', parts: [{ text: message }] });
+  try {
+    const res = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents,
+        generationConfig: { maxOutputTokens: 700 }
+      })
+    }, 20000);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const candidate = data && data.candidates && data.candidates[0];
+    const parts = candidate && candidate.content && candidate.content.parts;
+    if (!Array.isArray(parts)) return null;
+    const text = parts.map(p => (p && p.text) || '').join('').trim();
+    return text || null;
+  } catch { return null; }
+}
+
 async function modelReply(message, history) {
   const openaiKey = process.env.OPENAI_API_KEY;
   const groqKey = process.env.GROQ_API_KEY;
   const key = openaiKey || groqKey;
-  if (!key) return null;
+  if (!key) return geminiReply(message, history);
   const url = openaiKey ? 'https://api.openai.com/v1/chat/completions' : 'https://api.groq.com/openai/v1/chat/completions';
   const model = openaiKey ? (process.env.OPENAI_MODEL || 'gpt-4o-mini') : (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile');
   const controller = new AbortController();
@@ -801,11 +837,11 @@ async function modelReply(message, history) {
         max_tokens: 700
       })
     });
-    if (!res.ok) return null;
+    if (!res.ok) return geminiReply(message, history);
     const data = await res.json();
     const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-    return text ? String(text).trim() : null;
-  } catch { return null; } finally { clearTimeout(timer); }
+    return text ? String(text).trim() : geminiReply(message, history);
+  } catch { return geminiReply(message, history); } finally { clearTimeout(timer); }
 }
 
 async function chatResponse(body = {}) {
@@ -835,8 +871,8 @@ async function chatResponse(body = {}) {
   // Priority local intents (capital cities, conversation) answer first,
   // before any model or lookup.
   if (r.priority) return { type: 'message', reply: r.reply, source: 'local' };
-  // General chat: key model first, then free Pollinations model, then
-  // Wikipedia/DuckDuckGo for factual questions, then the local brain.
+  // General chat: key model first (OpenAI/Groq/Gemini), then free
+  // Pollinations model, then Wikipedia/DuckDuckGo, then the local brain.
   const instant = /^(hi|hello|hey|salam|assalam|namaste|kaise ho|kaisi ho|how are you|kya haal|thanks|thank you|shukriya|bye|allah hafiz|ok|okay|theek hai|acha|haan|yes|ji|bilkul|sorry|good morning|good night|subah bakhair|shab bakhair)[!.? ]*$/i.test(message) ||
     /\b(what time|current time|time kya|waqt kya|what date|aaj ki tareekh|aaj ka din|aaj kya din)\b/i.test(message) ||
     /^[\d\s+\-*/().=?x×÷]+$/.test(message);
@@ -857,7 +893,7 @@ async function chatResponse(body = {}) {
 
 async function handleApi(req, res, pathname) {
   if (pathname === '/health' && req.method === 'GET') {
-    return sendJson(res, 200, { ok: true, app: 'Hugo AI', status: 'running', modelConfigured: Boolean(process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY) });
+    return sendJson(res, 200, { ok: true, app: 'Hugo AI', status: 'running', modelConfigured: modelConfigured() });
   }
   if (pathname === '/api/chat' && req.method === 'POST') {
     const body = await readJson(req);
