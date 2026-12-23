@@ -163,8 +163,22 @@ let sending = false;
 let recognition = null;
 let voiceCallActive = false;
 let voiceBusy = false;
+let pendingFile = null;
 
 const WELCOME = 'Hello! Welcome to Hugo AI';
+document.getElementById('file').addEventListener('change', function(e){
+  const f = e.target.files[0]; if(!f) return;
+  const reader = new FileReader();
+  reader.onload = function(){
+    const result = String(reader.result||'');
+    const base64 = result.includes(',') ? result.split(',')[1] : result;
+    pendingFile = { name: f.name, type: f.type || 'application/octet-stream', data: base64 };
+    addMessage('📎 ' + f.name + ' — file attached. Now ask your question about it.', 'bot');
+    document.getElementById('question').focus();
+  };
+  reader.readAsDataURL(f);
+});
+
 
 function addMessage(text, type) {
   const chat = document.getElementById('chat');
@@ -568,7 +582,7 @@ async function sendMessage(textOverride, options) {
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: question, mode: sendMode, history: current.slice(0, -1).slice(-12) })
+      body: JSON.stringify({ message: question, mode: sendMode, history: current.slice(0, -1).slice(-12), file: pendingFile })
     });
     if (!response.ok) throw new Error('Connection failed');
     const data = await response.json();
@@ -589,6 +603,7 @@ async function sendMessage(textOverride, options) {
     spoken = loading.textContent;
   } finally {
     sending = false;
+    pendingFile = null; document.getElementById('file').value='';
     document.getElementById('sendBtn').disabled = false;
     saveChat();
     const chat = document.getElementById('chat');
