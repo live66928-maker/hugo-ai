@@ -883,7 +883,7 @@ async function imagePromptEnglish(text) {
 }
 async function makeImage(text) {
   const prompt = await imagePromptEnglish(text);
-  return await makeImage(message);
+  return { type: 'image', reply: 'Your image is ready:', image_url: 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt + ', full colour, detailed') + '?width=1024&height=1024&seed=' + Math.floor(Math.random()*999999) };
 }
 
 async function chatResponse(body = {}) {
@@ -909,7 +909,7 @@ async function chatResponse(body = {}) {
   if (r.kind === 'connect') return { type: 'connect', target: r.target, reply: r.reply };
   if (r.kind === 'packages') return { type: 'packages', reply: r.reply };
   if (r.kind === 'image') {
-    return { type: 'image', reply: 'Your image is ready:', image_url: 'https://image.pollinations.ai/prompt/' + encodeURIComponent(message + ', full colour, detailed, no text, no watermark') + '?width=1024&height=1024&seed=' + Math.floor(Math.random()*999999), imagePrompt: `Full-colour ${cleanText(body.style, '3D Cartoon')} image, ${cleanText(body.size, '16:9')}, deep focus, main subject large and fully visible: ${r.topic}. Bright cheerful lighting, clean composition, no text, no watermark.` };
+    return await makeImage(message);
   }
   if (r.kind === 'video') {
     const pack = buildPack({ idea: message, durationSeconds: body.durationSeconds || body.duration || parseDurationSeconds(message, 30), category: body.category, style: body.style, size: body.size, dialogueLanguage: body.dialogueLanguage });
