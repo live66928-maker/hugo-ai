@@ -805,7 +805,7 @@ async function geminiReply(message, history) {
           generationConfig: { maxOutputTokens: 700 }
         })
       }, 20000);
-      if (!res.ok) continue;
+      if (!res.ok) { console.log('Gemini', model, res.status, (await res.text()).slice(0, 300)); continue; }
       const data = await res.json();
       const candidate = data && data.candidates && data.candidates[0];
       const parts = candidate && candidate.content && candidate.content.parts;
