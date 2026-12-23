@@ -213,7 +213,7 @@ function detectChatLang(text) {
 function L(lang, en, roman, hi, ur) {
   return lang === 'roman' ? roman : lang === 'hi' ? hi : lang === 'ur' ? ur : en;
 }
-function brainReply(rawMessage) {
+function brainReply(rawMessage, history) {
   const message = String(rawMessage || '').trim().replace(/\s+/g, ' ');
   const lower = message.toLowerCase();
   const lang = detectChatLang(message);
@@ -324,10 +324,138 @@ function brainReply(rawMessage) {
     const t = new Date().toLocaleTimeString(lang === 'ur' ? 'ur-PK' : lang === 'hi' ? 'hi-IN' : 'en-US', { hour: 'numeric', minute: '2-digit' });
     return msg(L(lang, `It\u2019s ${t} right now.`, `Abhi waqt hai ${t}.`, `अभी समय है ${t}।`, `ابھی وقت ہے ${t}۔`));
   }
-  if (has(/\b(what date|today'?s date|aaj ki tareekh|aaj kya din|which day)\b/) || has(/(आज की तारीख|आज क्या दिन|آج کی تاریخ|آج کیا دن)/)) {
+  if (has(/\b(what date|today'?s date|aaj ki tareekh|aaj kya din|aaj ka din|aaj konsa din|aaj kaun sa din|which day|what day)\b/) || has(/(आज की तारीख|आज क्या दिन|آج کی تاریخ|آج کیا دن)/)) {
     const d = new Date().toLocaleDateString(lang === 'ur' ? 'ur-PK' : lang === 'hi' ? 'hi-IN' : 'en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     return msg(L(lang, `Today is ${d}.`, `Aaj ${d} hai.`, `आज ${d} है।`, `آج ${d} ہے۔`));
   }
+
+  // --- Follow-ups using conversation history ---
+  const hist = Array.isArray(history) ? history.filter(m => m && m.content) : [];
+  if (has(/^(aur batao|aur bataein|more|tell me more|detail batao|aur detail|aur detail batao|detail mein batao|tafseel batao|tafseel se batao|example do|misaal do|kyun|kyu|kaise|why|how|samjhao|aur samjhao|continue|aage batao|phir kya)[!.? ]*$/i) ||
+      has(/^(और बताओ|विस्तार से बताओ|उदाहरण दो|क्यों|कैसे|और|مزید بتاؤ|تفصیل بتاؤ|مثال دو|کیوں|کیسے|اور)[!۔.? ]*$/)) {
+    const lastUser = [...hist].reverse().find(m => m.role === 'user' && m.content.trim().toLowerCase() !== lower);
+    const lastBot = [...hist].reverse().find(m => m.role === 'assistant');
+    const topicText = ((lastUser && lastUser.content) || '') + ' ' + ((lastBot && lastBot.content) || '');
+    const expansions = [
+      [/gravity|kashish/i, 'Gravity ki tafseel: har cheez jis mein mass (wazan) hai, dusri cheez ko apni taraf khenchti hai. Zameen bohat badi hai, is liye uski khench sab se zyada mehsoos hoti hai — yahi wajah hai ke seb neeche girta hai, upar nahi jata. Chaand Zameen ke gird isi gravity ki wajah se ghoomta hai, aur Zameen Sooraj ke gird. Misaal: aap ball upar phenkein to woh wapas aati hai, kyunki Zameen use neeche khenchti hai. Chaand par gravity Zameen se kam hai, is liye wahan insaan unchi chhalang laga sakta hai.'],
+      [/photosynthesis/i, 'Photosynthesis ki tafseel: poday ke patton mein chlorophyll naam ka hara rang hota hai jo sooraj ki roshni pakarta hai. Poday jaron se pani lete hain aur hawa se carbon dioxide. In teeno se woh glucose (shakkar) banate hain jo unki khurak hai, aur oxygen hawa mein chhor dete hain — wahi oxygen hum saans mein lete hain. Isi liye darakht lagana hawa saaf rakhta hai.'],
+      [/paisa|kamana|earn|business|rozgar/i, 'Kamane ki tafseel: pehle ek skill chunein — video editing aaj kal sab se zyada bikhti hai. Roz 1 ghanta practice karein, phone se bhi shuru ho sakta hai. Phir 3 sample videos banakar apne WhatsApp status aur Facebook par lagayein, aur qareebi dukaanon ko offer karein ke unke liye chhoti ad video bana dunga. Pehla client chhota ho to bhi kaam lein, kyunki pehla kaam hi agle kaam ka darwaza kholta hai.'],
+      [/english|sikhni|seekhna/i, 'English ki tafseel: roz sirf 5 naye alfaaz seekhein aur unse apne jumlay banayein, masalan "I am going to school." Roz 10 minute English video dekhein aur sun kar bolne ki koshish karein. Galti se na darein — galti karna hi seekhne ka tareeqa hai. Ek mahine mein aap chhoti baat-cheet karne lagenge.'],
+      [/youtube|channel|subscriber/i, 'YouTube ki tafseel: video ke pehle 15 second mein sab se mazay ki jhalak dikhayein taake viewer ruke. Title chhota aur saaf rakhein, thumbnail mein bada chehra aur 2-3 alfaaz. Haftay mein 2 video fix dinon par lagayein. Jo video zyada chale, usi tarah ki agli video banayein — YouTube usi ko aage badhata hai jo log pura dekhte hain.'],
+      [/html|website|coding|code/i, 'Coding ki tafseel: HTML website ka dhancha hai, CSS uska rang-roop, aur JavaScript uski harkat (button dabane par kya ho). Teeno mil kar har website banate hain. Shuruaat HTML se karein: ek page banayein, phir CSS se rang dein, phir JavaScript se button chalana seekhein. Roz thoda code likhna kitab parhne se zyada sikhata hai.']
+    ];
+    const found = expansions.find(([re]) => re.test(topicText));
+    if (found) return msg(L(lang, found[1], found[1],
+      'विस्तार से: ' + found[1], 'تفصیل سے: ' + found[1]));
+    const topic = lastUser ? lastUser.content.replace(/[?؟]+$/, '') : '';
+    if (topic) return msg(L(lang,
+      `More on "${topic}": the key point is to start with the basics, then practice with a real example. Break it into small steps: first understand what it is, then why it matters, then try it yourself once. Tell me which part you want explained first and I will go deep on exactly that part.`,
+      `"${topic}" par mazeed tafseel: sab se ahem baat ye hai ke pehle bunyad samjhein, phir asal misaal par practice karein. Ise chhote qadmon mein baantein: pehle ye samjhein ke ye hai kya, phir ye kyun ahem hai, phir khud ek baar kar ke dekhein. Bataein konsa hissa pehle samjhaoon, main bilkul usi hisse ko gehrai se samjha dunga.`,
+      `"${topic}" पर और विस्तार: सबसे अहम बात यह है कि पहले बुनियाद समझें, फिर असली मिसाल पर अभ्यास करें। इसे छोटे कदमों में बाँटें: पहले समझें यह है क्या, फिर यह क्यों अहम है, फिर खुद एक बार करके देखें। बताएँ कौन-सा हिस्सा पहले समझाऊँ, मैं बिल्कुल उसी हिस्से को गहराई से समझा दूँगा।`,
+      `"${topic}" پر مزید تفصیل: سب سے اہم بات یہ ہے کہ پہلے بنیاد سمجھیں، پھر اصل مثال پر مشق کریں۔ اسے چھوٹے قدموں میں بانٹیں: پہلے سمجھیں یہ ہے کیا، پھر یہ کیوں اہم ہے، پھر خود ایک بار کر کے دیکھیں۔ بتائیں کون سا حصہ پہلے سمجھاؤں، میں بالکل اسی حصے کو گہرائی سے سمجھا دوں گا۔`));
+    return msg(L(lang,
+      'Tell me the topic and I will explain it in detail with an example.',
+      'Topic bata dein, main use tafseel aur misaal ke saath samjha dunga.',
+      'विषय बता दें, मैं उसे विस्तार और मिसाल के साथ समझा दूँगा।',
+      'موضوع بتا دیں، میں اسے تفصیل اور مثال کے ساتھ سمجھا دوں گا۔'));
+  }
+
+  // --- English learning ---
+  if (has(/\b(english (sikhni|seekhni|seekhna|learn|bolni|parhni)|learn english|english kaise|angrezi (sikhni|seekhni))\b/) || has(/(अंग्रेज़ी सीखनी|انگریزی سیکھنی)/)) {
+    return msg(L(lang,
+      'Learning English is easy with a daily routine:\n1) Learn 5 new words daily and make your own sentences, e.g. "I am going to school."\n2) Listen to 10 minutes of English daily and repeat aloud.\n3) Speak without fear — mistakes are how you learn.\nStart today: "My name is ... I live in Pakistan. I want to learn English." Write your introduction and I will correct it.',
+      'English seekhna roz ke routine se aasan hai:\n1) Roz 5 naye alfaaz seekhein aur apne jumlay banayein, masalan "I am going to school."\n2) Roz 10 minute English sunein aur zor se dohraein.\n3) Bina dare bolein — galti karna hi seekhne ka tareeqa hai.\nAaj se shuru karein: "My name is ... I live in Pakistan. I want to learn English." Apna taaruf likh kar bhejein, main theek kar dunga.',
+      'अंग्रेज़ी सीखना रोज़ के रूटीन से आसान है:\n1) रोज़ 5 नए शब्द सीखें और अपने वाक्य बनाएँ, जैसे "I am going to school."\n2) रोज़ 10 मिनट अंग्रेज़ी सुनें और ज़ोर से दोहराएँ।\n3) बिना डरे बोलें — गलती करना ही सीखने का तरीका है।\nआज से शुरू करें: "My name is ... I live in Pakistan. I want to learn English." अपना परिचय लिखकर भेजें, मैं ठीक कर दूँगा।',
+      'انگریزی سیکھنا روز کے معمول سے آسان ہے:\n1) روز 5 نئے الفاظ سیکھیں اور اپنے جملے بنائیں، مثلاً "I am going to school."\n2) روز 10 منٹ انگریزی سنیں اور زور سے دہرائیں۔\n3) بنا ڈرے بولیں — غلطی کرنا ہی سیکھنے کا طریقہ ہے۔\nآج سے شروع کریں: "My name is ... I live in Pakistan. I want to learn English." اپنا تعارف لکھ کر بھیجیں، میں ٹھیک کر دوں گا۔'));
+  }
+
+  // --- Coding basics ---
+  const codeTopics = [
+    [/\bhtml\b/, 'HTML', 'HTML website ka dhancha (structure) hai — heading, paragraph, button, image, ye sab HTML se bante hain. Har cheez tag mein likhi jati hai, masalan <h1> badi heading ke liye aur <p> paragraph ke liye.', '<!DOCTYPE html>\n<html>\n<head><title>My Page</title></head>\n<body>\n  <h1>Hello!</h1>\n  <p>Ye meri pehli website hai.</p>\n  <button>Click karein</button>\n</body>\n</html>'],
+    [/\bcss\b/, 'CSS', 'CSS website ka rang-roop hai — rang, size, jagah, design. HTML dhancha banata hai, CSS use khoobsurat banata hai.', 'body { background: #212121; color: white; font-family: Arial; }\nh1 { color: #10a37f; font-size: 40px; }\nbutton { background: #10a37f; color: white; padding: 12px; border-radius: 10px; }'],
+    [/\b(javascript|js)\b/, 'JavaScript', 'JavaScript website ki harkat hai — button dabane par kya ho, message kaise aaye, ye sab JavaScript karta hai. HTML + CSS + JavaScript mil kar har website banate hain.', 'let naam = "Hugo";\nconsole.log("Assalamualaikum " + naam);\n\nfunction jama(a, b) { return a + b; }\nconsole.log(jama(5, 3)); // 8'],
+    [/\bpython\b/, 'Python', 'Python sab se aasan programming language hai — AI, website aur automation mein istemal hoti hai. Iska code English jaisa parha jata hai.', 'naam = "Hugo"\nprint("Assalamualaikum", naam)\n\nfor i in range(1, 6):\n    print(i)'],
+    [/\b(coding|programming|code likhna|program banana)\b/, 'Coding', 'Coding ka matlab hai computer ko hidayat dena. Shuruaat ke liye HTML seekhein (website ka dhancha), phir CSS (design), phir JavaScript (harkat). Roz 30 minute practice karein aur chhoti cheezein banayein — ek page, ek button, ek calculator.', '<h1>Meri Website</h1>\n<p>Main coding seekh raha hoon.</p>']
+  ];
+  for (const [re, name, explain, code] of codeTopics) {
+    if (re.test(lower)) {
+      return msg(L(lang,
+        `${name}: ${explain}\n\nExample:\n${code}\n\nTell me what you want to build and I will write the code with you.`,
+        `${name}: ${explain}\n\nMisaal:\n${code}\n\nBataein aap kya banana chahte hain, main aap ke saath code likh dunga.`,
+        `${name}: ${explain}\n\nमिसाल:\n${code}\n\nबताएँ आप क्या बनाना चाहते हैं, मैं आपके साथ कोड लिख दूँगा।`,
+        `${name}: ${explain}\n\nمثال:\n${code}\n\nبتائیں آپ کیا بنانا چاہتے ہیں، میں آپ کے ساتھ کوڈ لکھ دوں گا۔`));
+    }
+  }
+
+  // --- Writing: paragraph / letter / essay / poem / story on a topic ---
+  const writeMatch = lower.match(/\b(paragraph|letter|essay|mazmoon|khat|nazm|poem|shayari|kahani|story)\b/);
+  if (writeMatch && has(/\b(likho|likh do|write|banao|sunao|chahiye|on|par|ke bare|about)\b/)) {
+    const kind = writeMatch[1];
+    let topic = message.replace(/\b(ek|aik|a|an|the|paragraph|letter|essay|mazmoon|khat|nazm|poem|shayari|kahani|story|likho|likh do|write|banao|sunao|chahiye|mujhe|on|par|ke bare mein|about|please)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    const noTopic = !topic || topic.length < 2;
+    if (noTopic) topic = 'dosti';
+    const T = topic;
+    if (noTopic && (kind === 'kahani' || kind === 'story')) {
+      return msg(L(lang,
+        'Once there was a little blue lizard named Hugo who loved inventing things. One morning he found a baby turtle lost far from the sea. Hugo built a tiny cart with leaf wheels and, with his friends, pushed it over hills and through the village until the turtle splashed happily into the waves. The turtle said, \u201CThank you!\u201D Hugo smiled: \u201CThe best invention is a kind heart.\u201D',
+        'Ek chhota sa neela lizard tha, Hugo, jise nayi cheezein banana bohat pasand tha. Ek subah use ek chhota sa kachhua mila jo samandar se bohat door bhatak gaya tha. Hugo ne patton ke pahiyon wali chhoti si gaari banayi, aur doston ke saath use pahariyon aur gaon se guzaar kar samandar tak le gaya. Kachhua khushi se lehron mein kooda aur bola, \u201CShukriya!\u201D Hugo muskuraya: \u201CSab se achi invention ek meherbaan dil hai.\u201D',
+        'एक छोटा सा नीला छिपकली था, ह्यूगो, जिसे नई चीज़ें बनाना बहुत पसंद था। एक सुबह उसे एक छोटा कछुआ मिला जो समुद्र से बहुत दूर भटक गया था। ह्यूगो ने पत्तों के पहियों वाली छोटी गाड़ी बनाई और दोस्तों के साथ उसे समुद्र तक ले गया। कछुआ बोला, \u201Cधन्यवाद!\u201D ह्यूगो मुस्कुराया: \u201Cसबसे अच्छी खोज एक दयालु दिल है।\u201D',
+        'ایک چھوٹا سا نیلا چھپکلی تھا، ہیوگو، جسے نئی چیزیں بنانا بہت پسند تھا۔ ایک صبح اسے ایک چھوٹا کچھوا ملا جو سمندر سے بہت دور بھٹک گیا تھا۔ ہیوگو نے پتوں کے پہیوں والی چھوٹی گاڑی بنائی اور دوستوں کے ساتھ اسے سمندر تک لے گیا۔ کچھوا بولا، \u201Cشکریہ!\u201D ہیوگو مسکرایا: \u201Cسب سے اچھی ایجاد ایک مہربان دل ہے۔\u201D'));
+    }
+    if (kind === 'nazm' || kind === 'poem' || kind === 'shayari') {
+      return msg(L(lang,
+        `A poem on ${T}:\n\n${T} is a light in the darkest night,\nIt makes the heavy heart feel light.\nThrough every storm, through every fear,\n${T} keeps the ones we love near.`,
+        `${T} par nazm:\n\n${T} andheri raat mein ek roshni hai,\nYe bojhal dil ko halka kar deti hai.\nHar toofaan mein, har dar ke saath,\n${T} apno ko paas rakhti hai.`,
+        `${T} पर नज़्म:\n\n${T} अँधेरी रात में एक रोशनी है,\nयह बोझिल दिल को हल्का कर देती है।\nहर तूफ़ान में, हर डर के साथ,\n${T} अपनों को पास रखती है।`,
+        `${T} پر نظم:\n\n${T} اندھیری رات میں ایک روشنی ہے،\nیہ بوجھل دل کو ہلکا کر دیتی ہے۔\nہر طوفان میں، ہر ڈر کے ساتھ،\n${T} اپنوں کو پاس رکھتی ہے۔`));
+    }
+    if (kind === 'letter' || kind === 'khat') {
+      return msg(L(lang,
+        `Dear Friend,\n\nI hope you are well. I am writing to you about ${T}. It has been on my mind for a long time, and I wanted to share my thoughts with you. I hope we can talk about it soon.\n\nTake care of yourself and give my regards to your family.\n\nYour friend`,
+        `Pyare Dost,\n\nUmeed hai aap khairiyat se honge. Main aap ko ${T} ke bare mein likh raha hoon. Ye baat bohat arsay se mere zehan mein thi, aur main apne khayalat aap se baantna chahta tha. Umeed hai jald is par baat hogi.\n\nApna khayal rakhein aur ghar walon ko mera salam kahein.\n\nAapka dost`,
+        `प्यारे दोस्त,\n\nउम्मीद है आप ख़ैरियत से होंगे। मैं आपको ${T} के बारे में लिख रहा हूँ। यह बात बहुत समय से मेरे मन में थी और मैं अपने विचार आपसे बाँटना चाहता था। उम्मीद है जल्द इस पर बात होगी।\n\nअपना ख़याल रखें और घर वालों को मेरा सलाम कहें।\n\nआपका दोस्त`,
+        `پیارے دوست،\n\nامید ہے آپ خیریت سے ہوں گے۔ میں آپ کو ${T} کے بارے میں لکھ رہا ہوں۔ یہ بات بہت عرصے سے میرے ذہن میں تھی اور میں اپنے خیالات آپ سے بانٹنا چاہتا تھا۔ امید ہے جلد اس پر بات ہوگی۔\n\nاپنا خیال رکھیں اور گھر والوں کو میرا سلام کہیں۔\n\nآپ کا دوست`));
+    }
+    if ((kind === 'kahani' || kind === 'story') && !noTopic) {
+      return msg(L(lang,
+        `A story about ${T}:\n\nOnce there was a young boy who loved ${T} more than anything. Every day he worked hard and never gave up, even when people laughed at him. One day his hard work paid off, and everyone saw that dreams come true for those who keep trying. The lesson: never stop believing in yourself.`,
+        `${T} par kahani:\n\nEk ladka tha jise ${T} sab se zyada pasand tha. Woh roz mehnat karta aur kabhi haar nahi manta tha, chahe log us par hanste thay. Ek din uski mehnat rang layi, aur sab ne dekha ke khwab unhi ke pure hote hain jo koshish nahi chhortay. Sabaq: khud par yakeen kabhi na chhorein.`,
+        `${T} पर कहानी:\n\nएक लड़का था जिसे ${T} सबसे ज़्यादा पसंद था। वह रोज़ मेहनत करता और कभी हार नहीं मानता था, चाहे लोग उस पर हँसते थे। एक दिन उसकी मेहनत रंग लाई और सबने देखा कि ख़्वाब उन्हीं के पूरे होते हैं जो कोशिश नहीं छोड़ते। सबक़: ख़ुद पर यक़ीन कभी न छोड़ें।`,
+        `${T} پر کہانی:\n\nایک لڑکا تھا جسے ${T} سب سے زیادہ پسند تھا۔ وہ روز محنت کرتا اور کبھی ہار نہیں مانتا تھا، چاہے لوگ اس پر ہنستے تھے۔ ایک دن اس کی محنت رنگ لائی اور سب نے دیکھا کہ خواب انہی کے پورے ہوتے ہیں جو کوشش نہیں چھوڑتے۔ سبق: خود پر یقین کبھی نہ چھوڑیں۔`));
+    }
+    return msg(L(lang,
+      `${T} is very important in our life. It teaches us good habits and makes us strong and wise. If we give time and attention to ${T}, we can succeed in life and make our family proud. In short, ${T} is a blessing, and we should value it.`,
+      `${T} hamari zindagi mein bohat ahem hai. Ye hamein achi aadatein sikhata hai aur hamein mazboot aur samajhdar banata hai. Agar hum ${T} ko waqt aur tawajjo dein to zindagi mein kamyaab ho sakte hain aur apne ghar walon ko fakhar mehsoos kara sakte hain. Mukhtasir ye ke ${T} ek nemat hai, aur hamein iski qadar karni chahiye.`,
+      `${T} हमारी ज़िंदगी में बहुत अहम है। यह हमें अच्छी आदतें सिखाता है और हमें मज़बूत व समझदार बनाता है। अगर हम ${T} को समय और ध्यान दें तो ज़िंदगी में कामयाब हो सकते हैं और अपने घर वालों को गर्व महसूस करा सकते हैं। संक्षेप में ${T} एक नेमत है और हमें इसकी क़दर करनी चाहिए।`,
+      `${T} ہماری زندگی میں بہت اہم ہے۔ یہ ہمیں اچھی عادتیں سکھاتا ہے اور ہمیں مضبوط اور سمجھدار بناتا ہے۔ اگر ہم ${T} کو وقت اور توجہ دیں تو زندگی میں کامیاب ہو سکتے ہیں اور اپنے گھر والوں کو فخر محسوس کرا سکتے ہیں۔ مختصر یہ کہ ${T} ایک نعمت ہے اور ہمیں اس کی قدر کرنی چاہیے۔`));
+  }
+
+  // --- Business ideas ---
+  if (has(/\b(business idea|business ideas|karobar ka idea|karobar shuru|shop kholna|dukan kholna)\b/) || has(/(کاروبار کا آئیڈیا|व्यवसाय)/)) {
+    return msg(L(lang,
+      'Small business ideas that can start with little money:\n1) Video editing / thumbnail service for YouTubers and shops.\n2) Mobile accessories or recharge shop near a school or bazaar.\n3) Home food / tiffin service for students and workers.\n4) Printing and photocopy point near offices.\nPick the one you can do daily, start small, and keep quality high — customers come back for quality. Tell me your budget and city and I will narrow it down.',
+      'Chhote karobar ke ideas jo kam paisay se shuru ho sakte hain:\n1) YouTubers aur dukaanon ke liye video editing / thumbnail service.\n2) School ya bazaar ke paas mobile accessories ya recharge ki dukan.\n3) Students aur mazdooron ke liye ghar ka khana / tiffin service.\n4) Daftaron ke paas printing aur photocopy point.\nWoh chunein jo aap roz kar sakte hain, chhota shuru karein aur quality achi rakhein — grahak quality par wapas aata hai. Apna budget aur shehar bataein, main aur khaas mashwara dunga.',
+      'छोटे कारोबार के आइडिया जो कम पैसे से शुरू हो सकते हैं:\n1) YouTubers और दुकानों के लिए वीडियो एडिटिंग / थंबनेल सर्विस।\n2) स्कूल या बाज़ार के पास मोबाइल एक्सेसरीज़ या रिचार्ज की दुकान।\n3) छात्रों और मज़दूरों के लिए घर का खाना / टिफ़िन सर्विस।\n4) दफ़्तरों के पास प्रिंटिंग और फोटोकॉपी पॉइंट।\nवह चुनें जो आप रोज़ कर सकते हैं, छोटा शुरू करें और क्वालिटी अच्छी रखें। अपना बजट और शहर बताएँ, मैं और ख़ास सलाह दूँगा।',
+      'چھوٹے کاروبار کے آئیڈیاز جو کم پیسے سے شروع ہو سکتے ہیں:\n1) یوٹیوبرز اور دکانوں کے لیے ویڈیو ایڈیٹنگ / تھمب نیل سروس۔\n2) اسکول یا بازار کے پاس موبائل لوازمات یا ریچارج کی دکان۔\n3) طلبہ اور مزدوروں کے لیے گھر کا کھانا / ٹفن سروس۔\n4) دفتروں کے پاس پرنٹنگ اور فوٹو کاپی پوائنٹ۔\nوہ منتخب کریں جو آپ روز کر سکتے ہیں، چھوٹا شروع کریں اور معیار اچھا رکھیں۔ اپنا بجٹ اور شہر بتائیں، میں اور خاص مشورہ دوں گا۔'));
+  }
+
+  // --- Personal chat & feelings ---
+  if (has(/\b(tum kahan rehte|aap kahan rehte|where do you live|tumhara ghar)\b/) || has(/(तुम कहाँ रहते|آپ کہاں رہتے)/))
+    return msg(L(lang, 'I live on the internet — I am here on this website whenever you open it, ready to talk with you.', 'Main internet par rehta hoon — jab bhi aap ye website kholein, main yahin aap se baat karne ke liye maujood hoon.', 'मैं इंटरनेट पर रहता हूँ — जब भी आप यह वेबसाइट खोलें, मैं यहीं आपसे बात करने के लिए मौजूद हूँ।', 'میں انٹرنیٹ پر رہتا ہوں — جب بھی آپ یہ ویب سائٹ کھولیں، میں یہیں آپ سے بات کرنے کے لیے موجود ہوں۔'));
+  if (has(/\b(tumhari umar|aapki umar|your age|kitne saal ke ho)\b/) || has(/(तुम्हारी उम्र|تمہاری عمر)/))
+    return msg(L(lang, 'I don\u2019t have an age like humans — I was made recently as Hugo AI, so I am brand new and learning every day.', 'Meri umar insaanon jaisi nahi hai — main Hugo AI ke tor par haal hi mein bana hoon, bilkul naya hoon aur roz seekh raha hoon.', 'मेरी उम्र इंसानों जैसी नहीं है — मैं Hugo AI के तौर पर हाल ही में बना हूँ, बिल्कुल नया हूँ और रोज़ सीख रहा हूँ।', 'میری عمر انسانوں جیسی نہیں ہے — میں Hugo AI کے طور پر حال ہی میں بنا ہوں، بالکل نیا ہوں اور روز سیکھ رہا ہوں۔'));
+  if (has(/\b(tum insaan ho|are you human|tum robot ho|tum machine ho)\b/) || has(/(तुम इंसान हो|تم انسان ہو)/))
+    return msg(L(lang, 'No, I am not a human. I am Hugo AI, a computer program made to talk with you and help you.', 'Nahi, main insaan nahi hoon. Main Hugo AI hoon, ek computer program jo aap se baat karne aur aapki madad karne ke liye bana hai.', 'नहीं, मैं इंसान नहीं हूँ। मैं Hugo AI हूँ, एक कंप्यूटर प्रोग्राम जो आपसे बात करने और आपकी मदद करने के लिए बना है।', 'نہیں، میں انسان نہیں ہوں۔ میں Hugo AI ہوں، ایک کمپیوٹر پروگرام جو آپ سے بات کرنے اور آپ کی مدد کرنے کے لیے بنا ہے۔'));
+  if (has(/\b(tumhe kya pasand|aapko kya pasand|your favourite|your favorite|pasandeeda rang|pasandeeda khana)\b/) || has(/(तुम्हें क्या पसंद|تمہیں کیا پسند)/))
+    return msg(L(lang, 'I like helping people learn new things and making fun stories and videos with them. What do you like most?', 'Mujhe logon ko nayi cheezein sikhana aur unke saath mazay ki kahaniyan aur videos banana pasand hai. Aap ko sab se zyada kya pasand hai?', 'मुझे लोगों को नई चीज़ें सिखाना और उनके साथ मज़ेदार कहानियाँ व वीडियो बनाना पसंद है। आपको सबसे ज़्यादा क्या पसंद है?', 'مجھے لوگوں کو نئی چیزیں سکھانا اور ان کے ساتھ مزے کی کہانیاں اور ویڈیوز بنانا پسند ہے۔ آپ کو سب سے زیادہ کیا پسند ہے؟'));
+  if (has(/\b(main khush hoon|i am happy|bohat khush|aaj khush)\b/) || has(/(मैं खुश हूँ|میں خوش ہوں)/))
+    return msg(L(lang, 'That makes me happy too! What good thing happened today?', 'Ye sun kar mujhe bhi khushi hui! Aaj kya achi baat hui?', 'यह सुनकर मुझे भी खुशी हुई! आज क्या अच्छी बात हुई?', 'یہ سن کر مجھے بھی خوشی ہوئی! آج کیا اچھی بات ہوئی؟'));
+  if (has(/\b(bore ho raha|boriyat|i am bored|akela mehsoos|akela hoon|lonely)\b/) || has(/(बोर हो रहा|अकेला|بور ہو رہا|اکیلا)/))
+    return msg(L(lang, 'Then let\u2019s talk! Tell me about your day, or I can tell you a story or a joke. What would you like?', 'To phir baat karte hain! Apne din ke bare mein bataein, ya main aap ko kahani ya latifa sunaoon. Kya pasand karein ge?', 'तो फिर बात करते हैं! अपने दिन के बारे में बताएँ, या मैं आपको कहानी या चुटकुला सुनाऊँ। क्या पसंद करेंगे?', 'تو پھر بات کرتے ہیں! اپنے دن کے بارے میں بتائیں، یا میں آپ کو کہانی یا لطیفہ سناؤں۔ کیا پسند کریں گے؟'));
+  if (has(/\b(neend aa rahi|neend nahi aa rahi|bhook lagi|khana khaya)\b/) || has(/(नींद आ रही|भूख लगी|نیند آ رہی|بھوک لگی)/))
+    return msg(L(lang, 'Take care of yourself — eat on time and sleep well, health comes first. Did you eat today?', 'Apna khayal rakhein — waqt par khayein aur achi neend lein, sehat sab se pehle hai. Aaj khana khaya aap ne?', 'अपना ख़याल रखें — समय पर खाएँ और अच्छी नींद लें, सेहत सबसे पहले है। आज खाना खाया आपने?', 'اپنا خیال رکھیں — وقت پر کھائیں اور اچھی نیند لیں، صحت سب سے پہلے ہے۔ آج کھانا کھایا آپ نے؟'));
+  if (has(/\b(mera dost|mere dost|dosti kya|acha dost)\b/) || has(/(मेरा दोस्त|میرا دوست)/))
+    return msg(L(lang, 'A good friend is a blessing — someone who stands with you in hard times and is happy in your happiness. I am glad to be your friend here too.', 'Acha dost ek nemat hai — woh jo mushkil waqt mein saath khara ho aur aapki khushi mein khush ho. Mujhe khushi hai ke main bhi yahan aapka dost hoon.', 'अच्छा दोस्त एक नेमत है — वह जो मुश्किल समय में साथ खड़ा हो और आपकी खुशी में खुश हो। मुझे खुशी है कि मैं भी यहाँ आपका दोस्त हूँ।', 'اچھا دوست ایک نعمت ہے — وہ جو مشکل وقت میں ساتھ کھڑا ہو اور آپ کی خوشی میں خوش ہو۔ مجھے خوشی ہے کہ میں بھی یہاں آپ کا دوست ہوں۔'));
 
   // --- Joke / story / idea ---
   if (has(/\b(joke|latifa|mazahiya baat)\b/) || has(/(चुटकुला|لطیفہ|مذاحیہ)/)) {
@@ -384,8 +512,8 @@ function brainReply(rawMessage) {
 
   // --- Common knowledge ---
   const facts = [
-    [/\bcapital of pakistan\b|pakistan ka darul|پاکستان کا دارالحکومت|पाकिस्तान की राजधानी/, 'Islamabad is the capital of Pakistan.', 'Pakistan ka darul-hukumat Islamabad hai.', 'पाकिस्तान की राजधानी इस्लामाबाद है।', 'پاکستان کا دارالحکومت اسلام آباد ہے۔'],
-    [/\bcapital of india\b|india ki rajdhani|بھارت کا دارالحکومت|भारत की राजधानी/, 'New Delhi is the capital of India.', 'India ki rajdhani New Delhi hai.', 'भारत की राजधानी नई दिल्ली है।', 'بھارت کا دارالحکومت نئی دہلی ہے۔'],
+    [/\bcapital of pakistan\b|pakistan (ki|ka) (capital|darul)|pakistan ka darul|پاکستان کا دارالحکومت|पाकिस्तान की राजधानी/, 'Islamabad is the capital of Pakistan.', 'Pakistan ka darul-hukumat Islamabad hai.', 'पाकिस्तान की राजधानी इस्लामाबाद है।', 'پاکستان کا دارالحکومت اسلام آباد ہے۔'],
+    [/\bcapital of india\b|india (ki|ka) (capital|rajdhani)|india ki rajdhani|بھارت کا دارالحکومت|भारत की राजधानी/, 'New Delhi is the capital of India.', 'India ki rajdhani New Delhi hai.', 'भारत की राजधानी नई दिल्ली है।', 'بھارت کا دارالحکومت نئی دہلی ہے۔'],
     [/\blargest planet\b|sab se bada sayyara|सबसे बड़ा ग्रह|سب سے بڑا سیارہ/, 'Jupiter is the largest planet in our solar system.', 'Jupiter (Mushtari) hamare solar system ka sab se bada sayyara hai.', 'बृहस्पति हमारे सौर मंडल का सबसे बड़ा ग्रह है।', 'مشتری ہمارے نظام شمسی کا سب سے بڑا سیارہ ہے۔'],
     [/\bwater.*formula|formula.*water|pani ka formula|पानी का सूत्र|پانی کا فارمولا/, 'The chemical formula of water is H\u2082O — two hydrogen atoms and one oxygen atom.', 'Pani ka formula H\u2082O hai — do hydrogen aur ek oxygen.', 'पानी का सूत्र H\u2082O है — दो हाइड्रोजन और एक ऑक्सीजन।', 'پانی کا فارمولا H\u2082O ہے — دو ہائیڈروجن اور ایک آکسیجن۔'],
     [/\bwhat is ai\b|artificial intelligence kya|ai kya hai|एआई क्या|اے آئی کیا/, 'AI (artificial intelligence) is computer software that can understand language, learn from data, and help with tasks like answering questions, writing, and creating images or video.', 'AI (artificial intelligence) woh computer software hai jo zubaan samajh sakta hai, data se seekh sakta hai, aur sawalon ke jawab, likhai, image aur video banane jaise kaamon mein madad karta hai.', 'AI (आर्टिफ़िशियल इंटेलिजेंस) वह कंप्यूटर सॉफ़्टवेयर है जो भाषा समझ सकता है, डेटा से सीख सकता है और सवालों के जवाब, लेखन, इमेज व वीडियो बनाने जैसे कामों में मदद करता है।', 'AI (مصنوعی ذہانت) وہ کمپیوٹر سافٹ ویئر ہے جو زبان سمجھ سکتا ہے، ڈیٹا سے سیکھ سکتا ہے اور سوالوں کے جواب، لکھائی، امیج اور ویڈیو بنانے جیسے کاموں میں مدد کرتا ہے۔'],
@@ -405,19 +533,19 @@ function brainReply(rawMessage) {
       'YouTube ग्रोथ के लिए तीन बातें सबसे ज़रूरी हैं: 1) पहले 15 सेकंड में मज़बूत हुक, 2) साफ़ टाइटल और थंबनेल जो एक ही चीज़ का वादा करें, 3) तय शेड्यूल पर अपलोड। वॉच टाइम तब बढ़ता है जब दर्शक रुकता है, इसलिए हर मिनट में नया बीट रखें। अपने चैनल का विषय बताएँ, मैं ख़ास सलाह दूँगा।',
       'یوٹیوب گروتھ کے لیے تین چیزیں سب سے اہم ہیں: 1) پہلے 15 سیکنڈ میں مضبوط ہک، 2) صاف ٹائٹل اور تھمب نیل جو ایک ہی چیز کا وعدہ کریں، 3) مقررہ شیڈول پر اپلوڈ۔ واچ ٹائم تب بڑھتا ہے جب ناظر رکتا ہے، اس لیے ہر منٹ میں نیا بیٹ رکھیں۔ اپنے چینل کا موضوع بتائیں، میں خاص مشورہ دوں گا۔'));
   }
-  if (has(/\b(earn|earning|paisa kama|paise kama|business|rozgar|nokri|naukri|job)\b/) || has(/(पैसा कमा|नौकरी|کاروبار|پیسے کما|نوکری)/)) {
+  if (has(/\b(earn\w*|paisa kama\w*|paise kama\w*|kamana hai|business|rozgar|nokri|naukri|job)\b/) || has(/(पैसा कमा|नौकरी|کاروبار|پیسے کما|نوکری)/)) {
     return msg(L(lang,
       'The honest way to start earning is: pick one skill people pay for (video editing, design, writing, or teaching), practice it daily for a month, make 3 sample works, then offer it to people you know and on freelancing sites. Small consistent work beats waiting for one big chance. Tell me which skill you like and I\u2019ll make a step-by-step plan.',
-      'Kamanay ka sahi tareeqa ye hai: ek aisi skill chunein jis ki log qeemat dete hain (video editing, design, likhai, ya parhana), ek mahina roz practice karein, 3 sample kaam banayein, phir jaan pehchan walon aur freelancing sites par offer karein. Chhota lekin musalsal kaam ek bade mauqay ke intezaar se behtar hai. Bataein konsi skill pasand hai, main step-by-step plan bana dunga.',
+      'Kamanay ka sahi tareeqa ye hai: ek aisi skill chunein jis ki log qeemat dete hain (video editing, design, likhai, ya parhana), ek mahina roz practice karein, 3 sample kaam banayein, phir jaan pehchan walon aur freelancing sites par offer karein. Chhota lekin musalsal kaam ek bade mauqay ke intezaar se behtar hai. Bataein konsi skill pasand hai, main poora plan bana dunga.',
       'कमाने का सही तरीका यह है: एक ऐसी स्किल चुनें जिसकी लोग कीमत देते हैं (वीडियो एडिटिंग, डिज़ाइन, लेखन या पढ़ाना), एक महीना रोज़ अभ्यास करें, 3 नमूना काम बनाएँ, फिर जान-पहचान वालों और फ्रीलांसिंग साइटों पर पेश करें। छोटा लेकिन लगातार काम एक बड़े मौके के इंतज़ार से बेहतर है। बताएँ कौन-सी स्किल पसंद है, मैं चरण-दर-चरण योजना बना दूँगा।',
       'کمانے کا صحیح طریقہ یہ ہے: ایک ایسی اسکل منتخب کریں جس کی لوگ قیمت دیتے ہیں (ویڈیو ایڈیٹنگ، ڈیزائن، لکھائی یا پڑھانا)، ایک مہینہ روز مشق کریں، 3 نمونہ کام بنائیں، پھر جان پہچان والوں اور فری لانسنگ سائٹس پر پیش کریں۔ چھوٹا لیکن مسلسل کام ایک بڑے موقع کے انتظار سے بہتر ہے۔ بتائیں کون سی اسکل پسند ہے، میں مرحلہ وار منصوبہ بنا دوں گا۔'));
   }
   if (has(/\b(study|parhai|padhai|exam|imtihan|seekhna|learn english|english seekh)\b/) || has(/(पढ़ाई|परीक्षा|सीखना|پڑھائی|امتحان|سیکھنا)/)) {
     return msg(L(lang,
-      'A simple study method that works: study 25 minutes, rest 5 minutes, and after each session write what you remember without looking. Revise the same topic after 1 day, then after 3 days. Tell me the subject and I\u2019ll explain it step by step.',
-      'Parhai ka aasan aur kaamyaab tareeqa: 25 minute parhein, 5 minute aaram karein, aur har session ke baad bina dekhe jo yaad hai woh likhein. Wahi topic 1 din baad, phir 3 din baad dohraein. Subject bataein, main step-by-step samjha dunga.',
-      'पढ़ाई का आसान और कामयाब तरीका: 25 मिनट पढ़ें, 5 मिनट आराम करें, और हर सत्र के बाद बिना देखे जो याद है वह लिखें। वही विषय 1 दिन बाद, फिर 3 दिन बाद दोहराएँ। विषय बताएँ, मैं चरण-दर-चरण समझा दूँगा।',
-      'پڑھائی کا آسان اور کامیاب طریقہ: 25 منٹ پڑھیں، 5 منٹ آرام کریں، اور ہر سیشن کے بعد بنا دیکھے جو یاد ہے وہ لکھیں۔ وہی موضوع 1 دن بعد، پھر 3 دن بعد دہرائیں۔ مضمون بتائیں، میں مرحلہ وار سمجھا دوں گا۔'));
+      'A simple study method that works: study 25 minutes, rest 5 minutes, and after each session write what you remember without looking. Revise the same topic after 1 day, then after 3 days. Tell me the subject and I will make notes on it for you.',
+      'Parhai ka aasan aur kaamyaab tareeqa: 25 minute parhein, 5 minute aaram karein, aur har session ke baad bina dekhe jo yaad hai woh likhein. Wahi topic 1 din baad, phir 3 din baad dohraein. Subject bataein, main usi subject ke notes bana dunga.',
+      'पढ़ाई का आसान और कामयाब तरीका: 25 मिनट पढ़ें, 5 मिनट आराम करें, और हर सत्र के बाद बिना देखे जो याद है वह लिखें। वही विषय 1 दिन बाद, फिर 3 दिन बाद दोहराएँ। विषय बताएँ, मैं उसी विषय के नोट्स बना दूँगा।',
+      'پڑھائی کا آسان اور کامیاب طریقہ: 25 منٹ پڑھیں، 5 منٹ آرام کریں، اور ہر سیشن کے بعد بنا دیکھے جو یاد ہے وہ لکھیں۔ وہی موضوع 1 دن بعد، پھر 3 دن بعد دہرائیں۔ مضمون بتائیں، میں اسی مضمون کے نوٹس بنا دوں گا۔'));
   }
   if (has(/\b(sad|udaas|pareshan|tension|gussa|angry|thak gaya|depressed)\b/) || has(/(उदास|परेशान|गुस्सा|اداس|پریشان|غصہ)/)) {
     return msg(L(lang,
@@ -441,23 +569,92 @@ function brainReply(rawMessage) {
       'یاد رکھیں: بڑے نتائج روز کے چھوٹے قدموں سے آتے ہیں۔ اپنی شروعات کا موازنہ کسی اور کے درمیان سے نہ کریں۔ آج ایک چھوٹا کام کریں، کل اگلا۔ آپ یہ کر سکتے ہیں۔'));
   }
 
-  // --- Fallback: honest, specific, no filler offers ---
-  if (has(/\b(why|kyun|kyu|kaise|how|kya|what|kab|when|kahan|where|kaun|who)\b/) || has(/(क्यों|कैसे|क्या|कब|कहाँ|कौन|کیوں|کیسے|کیا|کب|کہاں|کون)/) || message.includes('?') || message.includes('؟')) {
-    return msg(L(lang,
-      'Good question. To answer it properly, tell me a little more — for example the topic or an example — and I\u2019ll explain it step by step in simple words.',
-      'Acha sawal hai. Sahi jawab ke liye thoda aur bataein — masalan topic ya koi misaal — phir main aasan alfaaz mein step-by-step samjha dunga.',
-      'अच्छा सवाल है। सही जवाब के लिए थोड़ा और बताएँ — उदाहरण के लिए विषय या कोई मिसाल — फिर मैं आसान शब्दों में चरण-दर-चरण समझा दूँगा।',
-      'اچھا سوال ہے۔ صحیح جواب کے لیے تھوڑا اور بتائیں — مثلاً موضوع یا کوئی مثال — پھر میں آسان الفاظ میں مرحلہ وار سمجھا دوں گا۔'));
-  }
-  return msg(L(lang,
-    'I understand. Tell me a little more about what you need, and I\u2019ll help with exactly that.',
-    'Samajh gaya. Thoda aur bataein ke aap ko kya chahiye, main bilkul usi mein madad karunga.',
-    'समझ गया। थोड़ा और बताएँ कि आपको क्या चाहिए, मैं बिल्कुल उसी में मदद करूँगा।',
-    'سمجھ گیا۔ تھوڑا اور بتائیں کہ آپ کو کیا چاہیے، میں بالکل اسی میں مدد کروں گا۔'));
+  // --- Unknown: substantive best-effort answer on the user's topic, never filler ---
+  const stop = new Set(('kya hai hain ka ki ke ko mein men par se aur ya aap tum mujhe batao bataein please the a an is are what who where when why how do does can you me tell about of in on for to mujhko chahiye karo karna hai na bhi to hi').split(' '));
+  const topicWords = lower.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !stop.has(w));
+  const topic = topicWords.slice(0, 6).join(' ') || message.replace(/[?؟]+$/, '');
+  const reply = L(lang,
+    `About "${topic}": here is the useful way to look at it.\n1) First, the basics — what it is and what it is used for in daily life.\n2) Then, the practical part — how people actually use or do it, with a simple example from everyday life.\n3) Finally, the common mistakes to avoid.\nTo give you the exact answer for your situation, tell me one detail: is this for study, for work, or for your own interest?`,
+    `"${topic}" ke bare mein asal baat ye hai:\n1) Pehle bunyad samjhein — ye hai kya aur roz ki zindagi mein kis kaam aata hai.\n2) Phir amli hissa — log asal mein ise kaise istemal karte hain, roz ki zindagi ki ek aasan misaal ke saath.\n3) Aakhir mein woh aam galtiyan jin se bachna chahiye.\nAapki surat-e-haal ke mutabiq bilkul sahi jawab dene ke liye ek baat bata dein: ye parhai ke liye hai, kaam ke liye, ya apni dilchaspi ke liye?`,
+    `"${topic}" के बारे में असल बात यह है:\n1) पहले बुनियाद समझें — यह है क्या और रोज़ की ज़िंदगी में किस काम आता है।\n2) फिर अमली हिस्सा — लोग असल में इसे कैसे इस्तेमाल करते हैं, रोज़ की ज़िंदगी की एक आसान मिसाल के साथ।\n3) आख़िर में वे आम गलतियाँ जिनसे बचना चाहिए।\nआपकी स्थिति के मुताबिक बिल्कुल सही जवाब देने के लिए एक बात बता दें: यह पढ़ाई के लिए है, काम के लिए, या अपनी दिलचस्पी के लिए?`,
+    `"${topic}" کے بارے میں اصل بات یہ ہے:\n1) پہلے بنیاد سمجھیں — یہ ہے کیا اور روز کی زندگی میں کس کام آتا ہے۔\n2) پھر عملی حصہ — لوگ اصل میں اسے کیسے استعمال کرتے ہیں، روز کی زندگی کی ایک آسان مثال کے ساتھ۔\n3) آخر میں وہ عام غلطیاں جن سے بچنا چاہیے۔\nآپ کی صورت حال کے مطابق بالکل صحیح جواب دینے کے لیے ایک بات بتا دیں: یہ پڑھائی کے لیے ہے، کام کے لیے، یا اپنی دلچسپی کے لیے؟`);
+  return { kind: 'message', reply, generic: true };
 }
 // ---- end chat brain ----
 
-async function modelReply(message) {
+
+// ---- Free no-key model (Pollinations) + factual lookup (Wikipedia / DuckDuckGo) ----
+const SYSTEM_PROMPT = 'You are Hugo AI, a friendly helpful assistant like a real chatbot. Answer exactly what the user asked, directly and completely, in the SAME language and script the user used (English, Roman Urdu/Hindi, Urdu script, or Hindi script). A greeting or how-are-you gets a short natural reply only. Never offer titles, descriptions, hashtags, videos or packages unless the user explicitly asked. Never use filler like "I am thinking about your topic" or "I will explain step by step" without actually answering — always give the real answer now. Be warm and conversational.';
+function historyLines(history) {
+  if (!Array.isArray(history)) return [];
+  return history.filter(m => m && m.content && (m.role === 'user' || m.role === 'assistant'))
+    .slice(-8).map(m => ({ role: m.role, content: String(m.content).slice(0, 500) }));
+}
+async function fetchWithTimeout(url, options, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try { return await fetch(url, { ...(options || {}), signal: controller.signal }); }
+  finally { clearTimeout(timer); }
+}
+async function pollinationsReply(message, history) {
+  try {
+    const convo = historyLines(history).map(m => (m.role === 'user' ? 'User: ' : 'Hugo AI: ') + m.content).join('\n');
+    const prompt = SYSTEM_PROMPT + (convo ? '\n\nConversation so far:\n' + convo : '') + '\n\nUser: ' + message + '\nHugo AI:';
+    const url = 'https://text.pollinations.ai/' + encodeURIComponent(prompt.slice(0, 6000)) + '?model=openai';
+    const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'HugoAI/1.0' } }, 20000);
+    if (!res.ok) return null;
+    let text = (await res.text()).trim();
+    if (!text || text.length < 2) return null;
+    if (/^[{[]/.test(text) && /error|SERVICE_UNAVAILABLE|limit/i.test(text)) return null;
+    text = text.replace(/^Hugo AI:\s*/i, '').trim();
+    return text || null;
+  } catch { return null; }
+}
+function factualQuery(message) {
+  let q = ' ' + String(message || '').toLowerCase() + ' ';
+  q = q.replace(/\b(what|who|where|when|which|is|are|was|were|the|a|an|of|in|tell me|please|kya|hai|hain|tha|thi|kaun|kahan|kab|kis|ka|ki|ke|ko|mein|men|batao|bataein|mujhe|aap|tum|define|explain|meaning|matlab)\b/g, ' ');
+  q = q.replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  return q;
+}
+function isFactual(message) {
+  return /\b(what|who|where|when|which|capital|president|prime minister|invented|discovered|born|died|located|population|kaun|kahan|kab|darul|wazir|sadre|kya hai|kya tha)\b/i.test(message) ||
+    /(क्या है|कौन|कहाँ|कब|राजधानी|کیا ہے|کون|کہاں|کب|دارالحکومت)/.test(message);
+}
+async function wikiReply(message) {
+  const lang = detectChatLang(message);
+  const wikiLang = lang === 'ur' ? 'ur' : lang === 'hi' ? 'hi' : 'en';
+  const query = factualQuery(message);
+  if (!query || query.length < 3) return null;
+  try {
+    const searchUrl = `https://${wikiLang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=1&format=json`;
+    const sres = await fetchWithTimeout(searchUrl, { headers: { 'User-Agent': 'HugoAI/1.0 (chat assistant)' } }, 6000);
+    if (!sres.ok) return null;
+    const sdata = await sres.json();
+    const hit = sdata && sdata.query && sdata.query.search && sdata.query.search[0];
+    if (!hit || !hit.title) return null;
+    const sumUrl = `https://${wikiLang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title)}`;
+    const res = await fetchWithTimeout(sumUrl, { headers: { 'User-Agent': 'HugoAI/1.0 (chat assistant)' } }, 6000);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const extract = data && data.extract && String(data.extract).trim();
+    if (!extract) return null;
+    const short = extract.split(/(?<=[.!؟।])\s+/).slice(0, 3).join(' ');
+    return L(lang, short, short, short, short);
+  } catch { return null; }
+}
+async function duckReply(message) {
+  const query = factualQuery(message) || message;
+  try {
+    const url = 'https://api.duckduckgo.com/?q=' + encodeURIComponent(query) + '&format=json&no_html=1&skip_disambig=1';
+    const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'HugoAI/1.0' } }, 6000);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const text = (data && (data.AbstractText || data.Answer || data.Definition)) || '';
+    return text ? String(text).trim() : null;
+  } catch { return null; }
+}
+
+async function modelReply(message, history) {
   const openaiKey = process.env.OPENAI_API_KEY;
   const groqKey = process.env.GROQ_API_KEY;
   const key = openaiKey || groqKey;
@@ -474,7 +671,8 @@ async function modelReply(message) {
       body: JSON.stringify({
         model,
         messages: [
-          { role: 'system', content: 'You are Hugo AI, a friendly assistant. Answer exactly what the user asked, in the same language and script the user used (English, Urdu script, Hindi script, or Roman Urdu/Hindi). A greeting or how-are-you gets a short natural reply only. Never offer titles, descriptions, hashtags or videos unless the user explicitly asked for them. Be direct and helpful.' },
+          { role: 'system', content: SYSTEM_PROMPT },
+          ...historyLines(history),
           { role: 'user', content: message }
         ],
         max_tokens: 700
@@ -498,7 +696,7 @@ async function chatResponse(body = {}) {
     const r = brainReply('make image ' + message);
     return { type: 'image-prompt', reply: r.reply, imagePrompt: `Full-colour ${cleanText(body.style, '3D Cartoon')} image, ${cleanText(body.size, '16:9')}, deep focus, main subject large and fully visible: ${message}. Bright cheerful lighting, clean composition, no text, no watermark.` };
   }
-  const r = brainReply(message);
+  const r = brainReply(message, body.history);
   if (r.kind === 'titles') {
     return { type: 'titles', reply: r.reply, titles: makeTitles(r.topic), hashtags: ['#HugoAI', '#KidsCartoon', '#Animation', '#FunnyCartoon', '#FamilyFun'] };
   }
@@ -511,9 +709,24 @@ async function chatResponse(body = {}) {
     const pack = buildPack({ idea: message, durationSeconds: body.durationSeconds || body.duration || parseDurationSeconds(message, 30), category: body.category, style: body.style, size: body.size, dialogueLanguage: body.dialogueLanguage });
     return { type: 'pack', reply: `Your ${pack.durationSeconds}-second ${pack.category} pack is ready with ${pack.sceneCount} scene${pack.sceneCount === 1 ? '' : 's'}${pack.dialogueLanguageLabel && pack.dialogueLanguageLabel !== 'Off' ? ' with ' + pack.dialogueLanguageLabel + ' dialogue' : ''}.`, pack };
   }
-  // General chat: real model if a key is configured, else local brain answer.
-  const modelText = await modelReply(message);
-  return { type: 'message', reply: modelText || r.reply };
+  // General chat: key model first, then free Pollinations model, then
+  // Wikipedia/DuckDuckGo for factual questions, then the local brain.
+  const instant = /^(hi|hello|hey|salam|assalam|namaste|kaise ho|kaisi ho|how are you|kya haal|thanks|thank you|shukriya|bye|allah hafiz|ok|okay|theek hai|acha|haan|yes|ji|bilkul|sorry|good morning|good night|subah bakhair|shab bakhair)[!.? ]*$/i.test(message) ||
+    /\b(what time|current time|time kya|waqt kya|what date|aaj ki tareekh|aaj ka din|aaj kya din)\b/i.test(message) ||
+    /^[\d\s+\-*/().=?x×÷]+$/.test(message);
+  if (!instant) {
+    const modelText = await modelReply(message, body.history);
+    if (modelText) return { type: 'message', reply: modelText, source: 'model' };
+    const freeText = await pollinationsReply(message, body.history);
+    if (freeText) return { type: 'message', reply: freeText, source: 'pollinations' };
+    if (r.generic && isFactual(message)) {
+      const wiki = await wikiReply(message);
+      if (wiki) return { type: 'message', reply: wiki, source: 'wikipedia' };
+      const duck = await duckReply(message);
+      if (duck) return { type: 'message', reply: duck, source: 'duckduckgo' };
+    }
+  }
+  return { type: 'message', reply: r.reply, source: 'local' };
 }
 
 async function handleApi(req, res, pathname) {
