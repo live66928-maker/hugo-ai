@@ -111,6 +111,36 @@ function packHtml(pack) {
     <button class="copy-btn" data-copy-pack>Copy Full Pack</button>`;
 }
 
+
+function localReply(message) {
+  const text = message.trim();
+  const lower = text.toLowerCase();
+  if (/^(hi|hello|hey|salam|assalam)/.test(lower)) return { reply: 'Hi! I am fine, how are you?' };
+  if (lower.includes('title') || lower.includes('hashtag')) {
+    return { type:'titles', reply:'Here are title options:', titles:[text+' | Hugo AI', 'Amazing '+text, text+' - Full Story', 'Watch '+text+' Now', text+' | Kids Adventure'], hashtags:['#HugoAI','#KidsCartoon','#Animation'] };
+  }
+  if (state.mode === 'image' || lower.includes('image prompt')) {
+    return { type:'image-prompt', reply:'Image prompt ready:', imagePrompt:'Bright full-colour 3D cartoon scene, '+text+', hero character large and clear, deep focus, no background blur, no text, 16:9.' };
+  }
+  if (lower.includes('connect')) return { type:'connect', reply:'Choose a service to connect securely.' };
+  if (lower.includes('package') || lower.includes('price')) return { reply:'Free Basic 500 tokens. Standard $9.10/660, Pro $32.86/3,000, Premier $182.29/18,000, Ultra+ $545.29/57,000.' };
+  return { reply:'Idea noted: '+text+'. Choose Make Video for scenes, dialogue, music and video prompts, or Make Image for an image prompt.' };
+}
+function localPack(message) {
+  const duration = Number($('#durationSelect').value) || 30;
+  const count = Math.max(1, Math.round(duration/10));
+  const scenes = Array.from({length:count}, (_,i)=>({
+    scene:i+1, time:(i*10)+'-'+((i+1)*10)+'s',
+    imagePrompt:'Bright full-colour 3D cartoon, '+message+', scene '+(i+1)+', hero large and clear, deep focus, no text, 16:9.',
+    videoPrompt:'10-second animated clip: '+message+', clear action, smooth camera move, character faces camera for dialogue, lip-sync word by word.',
+    dialogue:i===0?'Whoa! Did you see that?':'Come on, we can do it together!',
+    voiceDirection:'Small high cheerful voice, clear and loud over music.',
+    music:'Cheerful background music, strong and clear, quieter under dialogue.',
+    camera:'Wide hero shot, character half frame height or more, everything sharp.'
+  }));
+  return { reply:'Your video pack is ready.', pack:{ title:message.slice(0,80), durationSeconds:duration, category:state.category, style:$('#styleSelect').value, size:$('#sizeSelect').value, sceneCount:count, scenes } };
+}
+
 async function sendPrompt(event) {
   event.preventDefault();
   const input = $('#promptInput');
@@ -169,7 +199,19 @@ async function sendPrompt(event) {
       waiting.textContent = data.reply || 'Done.';
     }
   } catch {
-    waiting.textContent = 'Something went wrong. Please try again.';
+    const data = state.mode === 'video' || state.mode === 'animation' ? localPack(message) : localReply(message);
+    if (data.pack) {
+      waiting.innerHTML = `<p>${escapeHtml(data.reply)}</p>${packHtml(data.pack)}`;
+      state.library = [{ title: data.pack.title, kind: 'Video Pack' }, ...state.library].slice(0, 20);
+      localStorage.setItem('hugo-ai-library', JSON.stringify(state.library));
+      renderLibrary();
+    } else if (data.type === 'titles') {
+      waiting.innerHTML = `<p>${escapeHtml(data.reply)}</p><ol>${data.titles.map((t)=>`<li>${escapeHtml(t)}</li>`).join('')}</ol><p>${data.hashtags.map(escapeHtml).join(' ')}</p>`;
+    } else if (data.type === 'image-prompt') {
+      waiting.innerHTML = `<p>${escapeHtml(data.reply)}</p><p>${escapeHtml(data.imagePrompt)}</p>`;
+    } else if (data.type === 'connect') {
+      waiting.textContent = data.reply; showView('connect');
+    } else waiting.textContent = data.reply;
   }
 }
 
