@@ -883,7 +883,7 @@ async function imagePromptEnglish(text) {
 }
 async function makeImage(text) {
   const prompt = await imagePromptEnglish(text);
-  return { type: 'image', reply: 'Your image is ready:', image_url: 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt + ', full colour, detailed') + '?width=1024&height=1024&seed=' + Math.floor(Math.random()*999999) };
+  return { type: 'image', reply: 'Your image is ready:', image_url: 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt + ', full colour, detailed') + '?width=1024&height=1024&model=flux&seed=' + Math.floor(Math.random()*999999) };
 }
 
 async function chatResponse(body = {}) {
