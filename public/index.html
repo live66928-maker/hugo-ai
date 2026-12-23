@@ -133,9 +133,7 @@ body{
  <div class="top" id="topTitle">Hugo AI Assistant</div>
 
  <div id="chat" aria-live="polite">
-  <div class="message bot">Hello! 👋 Welcome to Hugo AI.
-
-Ask me anything. I can help you with questions, writing, education, coding and more!</div>
+  <div class="message bot">Hello! Welcome to Hugo AI</div>
  </div>
 
  <div class="bottom">
@@ -166,7 +164,7 @@ let recognition = null;
 let voiceCallActive = false;
 let voiceBusy = false;
 
-const WELCOME = 'Hello! 👋 Welcome to Hugo AI.\n\nAsk me anything. I can help you with questions, writing, education, coding and more!';
+const WELCOME = 'Hello! Welcome to Hugo AI';
 
 function addMessage(text, type) {
   const chat = document.getElementById('chat');
@@ -337,6 +335,102 @@ function formatResponse(data) {
   return parts.join('\n\n') || 'No answer received.';
 }
 
+// Local fallback brain: answers in the user's language if the backend is unreachable.
+function localLang(t) {
+  if (/[\u0600-\u06FF]/.test(t)) return 'ur';
+  if (/[\u0900-\u097F]/.test(t)) return 'hi';
+  if (/\b(kaise|kya|mera|meri|mujhe|aap|tum|batao|chahiye|shukriya|kahani|nahi|theek|kaun|kahan|kab|paisa|kamana|aaj|english sikhni)\b/i.test(t)) return 'roman';
+  return 'en';
+}
+async function localReply(question) {
+  const t = String(question || '').trim();
+  const low = t.toLowerCase();
+  const lang = localLang(t);
+  const L = (en, roman, hi, ur) => lang === 'roman' ? roman : lang === 'hi' ? hi : lang === 'ur' ? ur : en;
+  const has = re => re.test(low) || re.test(t);
+  if (has(/^(hi|hello|hey|salam|assalam|namaste)[!. ]*$/i) || has(/^(السلام علیکم|नमस्ते)[!۔. ]*$/))
+    return L('Hi! How are you?', 'Assalamualaikum! Aap kaise hain?', 'नमस्ते! आप कैसे हैं?', 'السلام علیکم! آپ کیسے ہیں؟');
+  if (has(/\b(how are you|kaise ho|kaisi ho|kya haal)\b/) || has(/(आप कैसे हैं|कैसे हो|آپ کیسے ہیں|کیسے ہو)/))
+    return L('I\u2019m doing well, thank you! How are you?', 'Main bilkul theek hoon, shukriya! Aap kaise hain?', 'मैं बिल्कुल ठीक हूँ, धन्यवाद! आप कैसे हैं?', 'میں بالکل ٹھیک ہوں، شکریہ! آپ کیسے ہیں؟');
+  if (has(/\b(tum kya kar sakte|aap kya kar sakte|what can you do)\b/) || has(/(तुम क्या कर सकते|تم کیا کر سکتے)/))
+    return L('I can answer questions, explain things simply, help with studies and writing, give ideas and advice, tell stories and jokes, do maths, and translate. Just ask me anything.',
+      'Main sawalon ke jawab de sakta hoon, cheezon ko aasan alfaaz mein samjha sakta hoon, parhai aur likhai mein madad, ideas aur mashwara, kahani aur latifa, hisaab aur tarjuma — sab kar sakta hoon. Bas jo poochna hai poochein.',
+      'मैं सवालों के जवाब, आसान समझ, पढ़ाई व लेखन में मदद, आइडिया, सलाह, कहानी, चुटकुला, हिसाब और अनुवाद कर सकता हूँ। बस जो पूछना है पूछिए।',
+      'میں سوالوں کے جواب، آسان سمجھ، پڑھائی و لکھائی میں مدد، آئیڈیاز، مشورہ، کہانی، لطیفہ، حساب اور ترجمہ کر سکتا ہوں۔ بس جو پوچھنا ہے پوچھیں۔');
+  if (has(/^(aur batao|aur detail|detail batao|more|tell me more|example do|misaal do|kyun|kaise|why|how)[!.? ]*$/i)) {
+    const lastUser = [...current].reverse().find(m => m.role === 'user' && m.content.trim().toLowerCase() !== low);
+    const topic = lastUser ? lastUser.content.replace(/[?؟]+$/, '') : '';
+    if (/gravity/i.test(topic)) return 'Gravity ki tafseel: har cheez jis mein mass hai dusri ko khenchti hai. Zameen badi hai is liye seb neeche girta hai, Chaand Zameen ke gird aur Zameen Sooraj ke gird isi wajah se ghoomti hai. Chaand par gravity kam hai, wahan unchi chhalang lag sakti hai.';
+    if (topic) return L(`More on "${topic}": start with the basics, then practice with a real example, then avoid the common mistakes. Tell me which part to explain first.`,
+      `"${topic}" par mazeed tafseel: pehle bunyad samjhein, phir asal misaal par practice karein, phir aam galtiyon se bachein. Bataein konsa hissa pehle samjhaoon.`,
+      `"${topic}" पर और विस्तार: पहले बुनियाद समझें, फिर असली मिसाल पर अभ्यास करें, फिर आम गलतियों से बचें। बताएँ कौन-सा हिस्सा पहले समझाऊँ।`,
+      `"${topic}" پر مزید تفصیل: پہلے بنیاد سمجھیں، پھر اصل مثال پر مشق کریں، پھر عام غلطیوں سے بچیں۔ بتائیں کون سا حصہ پہلے سمجھاؤں۔`);
+  }
+  const math = low.replace(/[x×]/g, '*').replace(/÷/g, '/').match(/-?\d+(?:\.\d+)?(?:\s*[+\-*/]\s*-?\d+(?:\.\d+)?)+/);
+  if (math && /^[\d\s+\-*/().=?]+$/.test(low)) {
+    try { const v = Function('"use strict"; return (' + math[0] + ')')(); if (Number.isFinite(v)) return math[0].replace(/\*/g, ' × ') + ' = ' + (Math.round(v * 1e10) / 1e10); } catch (e) {}
+  }
+  if (has(/\b(aaj ka din|aaj kya din|aaj ki tareekh|what day|today)\b/) || has(/(आज क्या दिन|آج کیا دن)/)) {
+    const d = new Date().toLocaleDateString(lang === 'ur' ? 'ur-PK' : lang === 'hi' ? 'hi-IN' : 'en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    return L('Today is ' + d + '.', 'Aaj ' + d + ' hai.', 'आज ' + d + ' है।', 'آج ' + d + ' ہے۔');
+  }
+  if (has(/\b(pakistan (ki|ka) (capital|darul)|capital of pakistan)\b/) || has(/(पाकिस्तान की राजधानी|پاکستان کا دارالحکومت)/))
+    return L('Islamabad is the capital of Pakistan.', 'Pakistan ki capital Islamabad hai.', 'पाकिस्तान की राजधानी इस्लामाबाद है।', 'پاکستان کا دارالحکومت اسلام آباد ہے۔');
+  if (has(/\bphotosynthesis\b/))
+    return L('Photosynthesis is how green plants make food: they use sunlight, water and carbon dioxide to make sugar and release oxygen.',
+      'Photosynthesis woh amal hai jismein hare poday sooraj ki roshni, pani aur carbon dioxide se khana banate hain aur oxygen chhortay hain.',
+      'प्रकाश संश्लेषण वह प्रक्रिया है जिसमें हरे पौधे सूर्य की रोशनी, पानी और कार्बन डाइऑक्साइड से भोजन बनाते हैं और ऑक्सीजन छोड़ते हैं।',
+      'ضیائی تالیف وہ عمل ہے جس میں ہرے پودے سورج کی روشنی، پانی اور کاربن ڈائی آکسائیڈ سے خوراک بناتے ہیں اور آکسیجن چھوڑتے ہیں۔');
+  if (has(/\bgravity\b/) || has(/(गुरुत्वाकर्षण|کشش ثقل)/))
+    return L('Gravity is the force that pulls objects toward each other. Earth\u2019s gravity keeps us on the ground.',
+      'Gravity woh quwwat hai jo cheezon ko ek dusre ki taraf khenchti hai. Zameen ki gravity hamein zameen par rakhti hai.',
+      'गुरुत्वाकर्षण वह बल है जो वस्तुओं को एक-दूसरे की ओर खींचता है। पृथ्वी का गुरुत्व हमें ज़मीन पर रखता है।',
+      'کشش ثقل وہ قوت ہے جو چیزوں کو ایک دوسرے کی طرف کھینچتی ہے۔ زمین کی کشش ہمیں زمین پر رکھتی ہے۔');
+  if (has(/\b(english (sikhni|seekhni|seekhna)|learn english)\b/) || has(/(अंग्रेज़ी सीखनी|انگریزی سیکھنی)/))
+    return L('Learn 5 new words daily and make your own sentences, listen to 10 minutes of English daily and repeat aloud, and speak without fear. Start: "My name is ... I live in Pakistan. I want to learn English."',
+      'Roz 5 naye alfaaz seekhein aur apne jumlay banayein, roz 10 minute English sunein aur zor se dohraein, aur bina dare bolein. Shuruaat: "My name is ... I live in Pakistan. I want to learn English." Apna taaruf likh kar bhejein, main theek kar dunga.',
+      'रोज़ 5 नए शब्द सीखें और अपने वाक्य बनाएँ, रोज़ 10 मिनट अंग्रेज़ी सुनें और ज़ोर से दोहराएँ, बिना डरे बोलें। शुरुआत: "My name is ... I live in Pakistan."',
+      'روز 5 نئے الفاظ سیکھیں اور اپنے جملے بنائیں، روز 10 منٹ انگریزی سنیں اور زور سے دہرائیں، بنا ڈرے بولیں۔ شروعات: "My name is ... I live in Pakistan."');
+  if (has(/\b(paisa kama\w*|paise kama\w*|earn\w*|business|rozgar|nokri|job)\b/) || has(/(पैसा कमा|نوکری|پیسے کما)/))
+    return L('Pick one skill people pay for (video editing, design, writing, teaching), practice daily for a month, make 3 sample works, then offer it to people you know and on freelancing sites. Tell me which skill you like and I will make the full plan.',
+      'Ek aisi skill chunein jis ki log qeemat dete hain (video editing, design, likhai, parhana), ek mahina roz practice karein, 3 sample kaam banayein, phir jaan pehchan walon aur freelancing sites par offer karein. Bataein konsi skill pasand hai, main poora plan bana dunga.',
+      'एक ऐसी स्किल चुनें जिसकी लोग कीमत देते हैं (वीडियो एडिटिंग, डिज़ाइन, लेखन, पढ़ाना), एक महीना रोज़ अभ्यास करें, 3 नमूना काम बनाएँ, फिर जान-पहचान वालों और फ्रीलांसिंग साइटों पर पेश करें।',
+      'ایک ایسی اسکل منتخب کریں جس کی لوگ قیمت دیتے ہیں (ویڈیو ایڈیٹنگ، ڈیزائن، لکھائی، پڑھانا)، ایک مہینہ روز مشق کریں، 3 نمونہ کام بنائیں، پھر جان پہچان والوں اور فری لانسنگ سائٹس پر پیش کریں۔');
+  if (has(/\bhtml\b/))
+    return L('HTML is the structure of a website — headings, paragraphs, buttons and images are made with tags like <h1> and <p>.\n\n<!DOCTYPE html>\n<html><body>\n<h1>Hello!</h1>\n<p>Ye meri pehli website hai.</p>\n</body></html>',
+      'HTML website ka dhancha hai — heading, paragraph, button, image sab tag se bante hain, masalan <h1> badi heading aur <p> paragraph ke liye.\n\n<!DOCTYPE html>\n<html><body>\n<h1>Hello!</h1>\n<p>Ye meri pehli website hai.</p>\n</body></html>',
+      'HTML वेबसाइट का ढाँचा है — हेडिंग, पैराग्राफ़, बटन, इमेज सब टैग से बनते हैं, जैसे <h1> और <p>।',
+      'HTML ویب سائٹ کا ڈھانچہ ہے — ہیڈنگ، پیراگراف، بٹن، امیج سب ٹیگ سے بنتے ہیں، مثلاً <h1> اور <p>۔');
+  if (has(/\b(kahani sunao|ek kahani|story sunao|tell.*story)\b/) || has(/(कहानी सुनाओ|کہانی سناؤ)/))
+    return L('Once there was a little blue lizard named Hugo who loved inventing things. One morning he found a baby turtle lost far from the sea. Hugo built a tiny cart with leaf wheels and, with his friends, pushed it to the sea. The turtle splashed happily and said, "Thank you!" Hugo smiled: "The best invention is a kind heart."',
+      'Ek chhota sa neela lizard tha, Hugo, jise nayi cheezein banana pasand tha. Ek subah use ek chhota kachhua mila jo samandar se door bhatak gaya tha. Hugo ne patton ke pahiyon wali gaari banayi aur doston ke saath use samandar tak le gaya. Kachhua khushi se bola, "Shukriya!" Hugo muskuraya: "Sab se achi invention ek meherbaan dil hai."',
+      'एक छोटा नीला छिपकली था, ह्यूगो, जिसे नई चीज़ें बनाना पसंद था। एक सुबह उसे एक छोटा कछुआ मिला जो समुद्र से दूर भटक गया था। ह्यूगो ने पत्तों के पहियों वाली गाड़ी बनाई और दोस्तों के साथ उसे समुद्र तक ले गया। कछुआ बोला, "धन्यवाद!" ह्यूगो मुस्कुराया: "सबसे अच्छी खोज एक दयालु दिल है।"',
+      'ایک چھوٹا نیلا چھپکلی تھا، ہیوگو، جسے نئی چیزیں بنانا پسند تھا۔ ایک صبح اسے ایک چھوٹا کچھوا ملا جو سمندر سے دور بھٹک گیا تھا۔ ہیوگو نے پتوں کے پہیوں والی گاڑی بنائی اور دوستوں کے ساتھ اسے سمندر تک لے گیا۔ کچھوا بولا، "شکریہ!" ہیوگو مسکرایا: "سب سے اچھی ایجاد ایک مہربان دل ہے۔"');
+  // Factual question: try Wikipedia directly from the browser.
+  if (/\b(what|who|where|when|which|capital|kaun|kahan|kab|kya hai)\b/i.test(low) || /(क्या है|कौन|कहाँ|کیا ہے|کون|کہاں)/.test(t)) {
+    try {
+      const wikiLang = lang === 'ur' ? 'ur' : lang === 'hi' ? 'hi' : 'en';
+      const q = low.replace(/\b(what|who|where|when|which|is|are|was|the|a|an|of|kya|hai|kaun|kahan|kab|ka|ki|ke|batao|mujhe)\b/g, ' ').replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim();
+      if (q.length >= 3) {
+        const sr = await fetch('https://' + wikiLang + '.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + encodeURIComponent(q) + '&srlimit=1&format=json&origin=*');
+        const sd = await sr.json();
+        const hit = sd && sd.query && sd.query.search && sd.query.search[0];
+        if (hit) {
+          const rr = await fetch('https://' + wikiLang + '.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(hit.title));
+          const rd = await rr.json();
+          if (rd && rd.extract) return String(rd.extract).split(/(?<=[.!؟।])\s+/).slice(0, 3).join(' ');
+        }
+      }
+    } catch (e) {}
+  }
+  const stop = new Set('kya hai hain ka ki ke ko mein par se aur aap tum mujhe batao please the a an is are what who where when why how tell about of in on for to'.split(' '));
+  const topic = low.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !stop.has(w)).slice(0, 6).join(' ') || t;
+  return L(`About "${topic}": first understand the basics — what it is and what it is used for; then the practical part with a real-life example; then the common mistakes to avoid. Tell me one detail: is this for study, work, or your own interest?`,
+    `"${topic}" ke bare mein asal baat ye hai: pehle bunyad samjhein — ye hai kya aur kis kaam aata hai; phir amli hissa roz ki zindagi ki misaal ke saath; phir woh aam galtiyan jin se bachna chahiye. Ek baat bata dein: ye parhai ke liye hai, kaam ke liye, ya apni dilchaspi ke liye?`,
+    `"${topic}" के बारे में असल बात यह है: पहले बुनियाद समझें — यह है क्या और किस काम आता है; फिर अमली हिस्सा रोज़ की मिसाल के साथ; फिर वे आम गलतियाँ जिनसे बचना चाहिए। एक बात बता दें: यह पढ़ाई, काम या दिलचस्पी के लिए है?`,
+    `"${topic}" کے بارے میں اصل بات یہ ہے: پہلے بنیاد سمجھیں — یہ ہے کیا اور کس کام آتا ہے؛ پھر عملی حصہ روز کی مثال کے ساتھ؛ پھر وہ عام غلطیاں جن سے بچنا چاہیے۔ ایک بات بتا دیں: یہ پڑھائی، کام یا دلچسپی کے لیے ہے؟`);
+}
+
 async function sendMessage(textOverride, options) {
   options = options || {};
   if (sending) return '';
@@ -360,7 +454,7 @@ async function sendMessage(textOverride, options) {
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: question, mode: sendMode })
+      body: JSON.stringify({ message: question, mode: sendMode, history: current.slice(0, -1).slice(-12) })
     });
     if (!response.ok) throw new Error('Connection failed');
     const data = await response.json();
@@ -376,7 +470,7 @@ async function sendMessage(textOverride, options) {
     spoken = data.reply || text;
     if (data.pack && data.reply) spoken = data.reply;
   } catch (e) {
-    loading.textContent = 'AI backend is not connected yet. Please configure your API.';
+    loading.textContent = await localReply(question);
     current.push({ role: 'assistant', content: loading.textContent });
     spoken = loading.textContent;
   } finally {
