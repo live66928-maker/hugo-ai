@@ -876,6 +876,16 @@ async function modelReply(message, history, file) {
   } catch { return geminiReply(message, history, file); } finally { clearTimeout(timer); }
 }
 
+
+async function imagePromptEnglish(text) {
+  const t = await geminiReply('Convert this image request into one short English image generation prompt only, no explanation: ' + text, []);
+  return (t && t.length < 500) ? t.replace(/^"|"$/g,'') : text;
+}
+async function makeImage(text) {
+  const prompt = await imagePromptEnglish(text);
+  return await makeImage(message);
+}
+
 async function chatResponse(body = {}) {
   const message = cleanText(body.message || body.prompt);
   const mode = cleanText(body.mode, 'chat').toLowerCase();
@@ -890,7 +900,7 @@ async function chatResponse(body = {}) {
   }
   if (mode === 'image') {
     const r = brainReply('make image ' + message);
-    return { type: 'image', reply: 'Your image is ready:', image_url: 'https://image.pollinations.ai/prompt/' + encodeURIComponent(message + ', full colour, detailed, no text, no watermark') + '?width=1024&height=1024&seed=' + Math.floor(Math.random()*999999), imagePrompt: `Full-colour ${cleanText(body.style, '3D Cartoon')} image, ${cleanText(body.size, '16:9')}, deep focus, main subject large and fully visible: ${message}. Bright cheerful lighting, clean composition, no text, no watermark.` };
+    return await makeImage(message);
   }
   const r = brainReply(message, body.history);
   if (r.kind === 'titles') {
