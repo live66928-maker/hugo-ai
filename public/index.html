@@ -579,7 +579,8 @@ async function sendMessage(textOverride, options) {
 
   let spoken = '';
   try {
-    const response = await fetch('/api/chat', {
+    const apiBase = location.hostname.includes('netlify') ? 'https://hugo-ai-czhk.onrender.com' : '';
+    const response = await fetch(apiBase + '/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: question, mode: sendMode, history: current.slice(0, -1).slice(-12), file: pendingFile })
